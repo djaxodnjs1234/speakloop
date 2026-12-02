@@ -1,0 +1,253 @@
+{
+ "id": "2026-11-06",
+ "title": "스트레스 — 시험, 해킹, 운동",
+ "summary": "오늘 하루(수영, 도서관에서 영어책 읽기)를 이야기하고 ‘스트레스’ 지문을 읽은 뒤, 시험 스트레스, 전공(소프트웨어 공학) 이야기, 유럽 해킹 뉴스, 비밀번호·2단계 인증 팁, 운동으로 스트레스 푸는 법, 한국과 필리핀의 인사 문화와 강 수영을 이야기했다. 전공 분야라 설명을 길게 이어 갔고 선생님에게 실제로 도움이 되는 정보를 줬다. 다만 almost people, more good, another people처럼 한국식으로 옮긴 표현이 반복됐다.",
+ "topics": [
+  "하루 일과",
+  "스트레스",
+  "전공·해킹",
+  "보안 팁",
+  "운동",
+  "인사 문화"
+ ],
+ "corrections": [
+  {
+   "type": "grammar",
+   "by": "teacher",
+   "l": 48,
+   "ref_l": 50,
+   "said": "It gives me tired and unhappy and pressure.",
+   "better": "It makes me tired and unhappy, and I feel a lot of pressure.",
+   "why": "‘~하게 만든다’는 make + 사람 + 형용사예요 (gives me tired ✗). 선생님이 ‘it makes you tired and unhappy’로 바로 바꿔 말해 줬어요."
+  },
+  {
+   "type": "vocab",
+   "by": "teacher",
+   "l": 137,
+   "ref_l": 138,
+   "said": "Second authorization?",
+   "better": "Two-factor authentication",
+   "why": "2단계 인증은 two-factor authentication (2FA)이에요. 선생님이 ‘authentication’을 알려 줬어요. authorization은 ‘권한 부여’라는 다른 개념이에요."
+  },
+  {
+   "type": "grammar",
+   "by": "teacher",
+   "l": 150,
+   "ref_l": 151,
+   "said": "So, my stress is go out.",
+   "better": "So my stress goes away.",
+   "why": "‘스트레스가 풀린다’는 my stress goes away 또는 it reduces my stress. 선생님은 ‘your stress reduces when you work out’으로 받아 줬어요."
+  },
+  {
+   "type": "grammar",
+   "by": "teacher",
+   "l": 19,
+   "ref_l": 20,
+   "said": "Today in my life, I wake up 7am and I went to the swimming pool.",
+   "better": "Today I woke up at 7 a.m. and went to the swimming pool.",
+   "why": "오늘 이미 한 일이라 woke up (wake의 과거). 시각 앞에는 at. ‘in my life’는 ‘내 인생에서’라는 뜻이라 빼요."
+  },
+  {
+   "type": "vocab",
+   "by": "claude",
+   "l": 57,
+   "ref_l": null,
+   "said": "But you don't like financial?",
+   "better": "But you don't like finance?",
+   "why": "financial은 형용사(재정의)이고 분야 이름은 finance예요. 선생님 전공은 financial management처럼 뒤에 명사가 붙어요."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 104,
+   "ref_l": null,
+   "said": "That CCTV and refrigerator is also used network, right?",
+   "better": "CCTV cameras and refrigerators are connected to the network too, right?",
+   "why": "‘네트워크에 연결돼 있다’는 be connected to the network예요. 주어가 둘이라 is가 아니라 are."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 114,
+   "ref_l": null,
+   "said": "Only 1% hacker is very genius hacker but another 99% hacker just use tool.",
+   "better": "Only 1% of hackers are geniuses. The other 99% just use tools.",
+   "why": "‘~중 1%’는 1% of hackers. 나머지 전부는 the other (another ✗). genius는 명사라 very를 못 붙여요."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 130,
+   "ref_l": null,
+   "said": "If you hack Gmail password, your SNS password also can hack.",
+   "better": "If someone hacks your Gmail password, your social media passwords can be hacked too.",
+   "why": "비밀번호가 ‘해킹당하는’ 거라 수동태 can be hacked예요. can hack이라고 하면 비밀번호가 해킹을 한다는 뜻이 돼요."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 148,
+   "ref_l": null,
+   "said": "Just go outside and running or another workout, exercise.",
+   "better": "I just go outside and run, or do some other exercise.",
+   "why": "and 앞뒤 동사 모양을 맞춰요 (go … and run). ‘다른 운동’은 some other exercise."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 180,
+   "ref_l": null,
+   "said": "When I go to the Philippines, all people see me in Korean greeting.",
+   "better": "When I was in the Philippines, people greeted me in Korean.",
+   "why": "지난 일이라 was / greeted. ‘한국어로 인사했다’는 greet someone in Korean."
+  },
+  {
+   "type": "expression",
+   "by": "claude",
+   "l": 187,
+   "ref_l": null,
+   "said": "Human is human-like.",
+   "better": "Humans are social creatures.",
+   "why": "‘사람은 사람과 어울려야 한다’는 뜻이라면 Humans are social creatures. / We need other people. 이 딱 맞아요."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 194,
+   "ref_l": null,
+   "said": "Another people, if they are stressed, they talk … they are feeling more good.",
+   "better": "Other people talk about it when they're stressed, and then they feel better.",
+   "why": "people은 복수라 another가 아니라 other예요. ‘더 좋다’는 better (more good ✗, 11/02에도 나왔어요)."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 221,
+   "ref_l": null,
+   "said": "So, almost people go swimming pool.",
+   "better": "So most people go to swimming pools.",
+   "why": "‘대부분의 사람’은 most people이에요 (almost people ✗, 한국인이 가장 많이 하는 실수 중 하나). go to + 장소."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 226,
+   "ref_l": null,
+   "said": "Some river is so trash and the water is dirty.",
+   "better": "Some rivers are full of trash, and the water is dirty.",
+   "why": "trash는 명사라 ‘쓰레기가 많다’는 full of trash. some 뒤의 셀 수 있는 명사는 복수(rivers)예요."
+  }
+ ],
+ "pronunciation": [
+  {
+   "word": "hacker",
+   "p": "AE_E",
+   "by": "model",
+   "l": 114,
+   "note": "hacker·hacking·hack의 a(æ)가 ‘헤’로 들려요(이 수업 15번). 턱을 크게 내리고 ‘애’와 ‘아’ 사이 — ‘햬-커’보다 ‘핵-커’ 쪽."
+  },
+  {
+   "word": "password",
+   "p": "AE_E",
+   "by": "model",
+   "l": 128,
+   "note": "password의 a(æ)도 같은 문제예요(5번). 북미 발음은 ‘패-스워드’, 입을 넓게."
+  },
+  {
+   "word": "talking",
+   "p": "O_OU",
+   "by": "model",
+   "l": 186,
+   "note": "talk의 모음을 한국어 ‘토’처럼 입술을 둥글게 내요. 북미 발음은 입을 더 벌린 ‘타-킹’에 가까워요."
+  },
+  {
+   "word": "authentication",
+   "p": "TH",
+   "by": "model",
+   "l": 139,
+   "note": "th가 s로 들려요(‘어센티케이션’). 혀끝을 이 사이로 살짝 내밀고 ‘θ’. think(4번)도 같은 문제예요."
+  },
+  {
+   "word": "running",
+   "p": "R_L",
+   "by": "model",
+   "l": 204,
+   "note": "running의 r이 l처럼 들려요. ‘(우)러닝’처럼 입술을 먼저 내밀고 시작해요."
+  },
+  {
+   "word": "library",
+   "p": "R_L",
+   "by": "model",
+   "l": 23,
+   "note": "l과 r이 한 단어에 둘 다 있어요. 첫 l은 혀끝을 윗잇몸에 대고, br의 r은 혀를 어디에도 닿지 않게."
+  }
+ ],
+ "expressions": [
+  {
+   "en": "That's quick.",
+   "ko": "빨리 들어왔네요",
+   "l": 2
+  },
+  {
+   "en": "You have to put a lot of effort into studying.",
+   "ko": "공부에 많은 노력을 들여야 해요",
+   "l": 50
+  },
+  {
+   "en": "I have no choice.",
+   "ko": "선택의 여지가 없어요",
+   "l": 61
+  },
+  {
+   "en": "We just realized, this is not for us.",
+   "ko": "이건 우리 길이 아니라는 걸 깨달았어요",
+   "l": 64
+  },
+  {
+   "en": "Are you familiar with that news?",
+   "ko": "그 뉴스 알아요?",
+   "l": 92
+  },
+  {
+   "en": "It's spoiled.",
+   "ko": "(음식이) 상했어요",
+   "l": 102
+  },
+  {
+   "en": "It's really appreciated.",
+   "ko": "정말 고마워요",
+   "l": 144
+  },
+  {
+   "en": "A lot of people tend to isolate themselves when they feel stressed.",
+   "ko": "스트레스 받으면 혼자 있으려는 사람이 많아요",
+   "l": 195
+  },
+  {
+   "en": "The river will overflow and the city will be flooded.",
+   "ko": "강이 넘쳐 도시가 물에 잠겨요",
+   "l": 225
+  },
+  {
+   "en": "Enjoy your weekend.",
+   "ko": "주말 잘 보내요",
+   "l": 231
+  }
+ ],
+ "strengths": [
+  "비밀번호 재사용 문제와 2단계 인증을 직접 설명해서 선생님이 ‘Thank you so much for your information’이라고 했어요. 아는 분야에서는 말이 길게 이어져요.",
+  "‘What is your big exam?’, ‘You can swim?’처럼 선생님에게 질문을 돌려 대화를 이어 갔어요.",
+  "선생님이 알려 준 단어(authentication)를 바로 따라 말했어요."
+ ],
+ "next_focus": [
+  "한국식 표현 바꾸기: almost people → most people, more good → better, another people → other people",
+  "수동태: can hack → can be hacked",
+  "æ 소리: hacker, password, map — 입을 크게"
+ ],
+ "ask_teacher": [
+  "Does my 'hacker' sound like 'hecker'? (hacker의 æ 확인)",
+  "When I explain something technical, do I speak too fast or too slow? (설명할 때 말 속도 확인)",
+  "Could you check my 'th' in 'authentication' and 'think'? (th 확인)",
+  "When I say 'talk', is my vowel right? (talk 모음 확인)"
+ ]
+}

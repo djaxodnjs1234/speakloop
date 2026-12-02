@@ -1,0 +1,170 @@
+<p align="center"><img src="docs/icons/icon-192.png" width="96" alt=""></p>
+
+<h1 align="center">SpeakLoop</h1>
+<p align="center"><b>내 영어 수업 녹음으로 하는 듣기 · 말하기 · 발음 교정</b><br>
+들어 보고 → 따라 말하고 → 비교하고 → 반복</p>
+
+필리핀 선생님과 한 20분 화상 수업 녹음을 넣으면 다음을 만들어 줍니다.
+
+- **수업 다시 듣기**: 선생님과 내 말이 채팅처럼 나뉜 스크립트예요. 문장을 누르면 그 부분부터 재생돼요.
+- **고칠 점 리포트**: 선생님이 고쳐 준 것, 어색한 문법·표현, 발음 문제, 선생님이 쓴 유용한 표현을 정리해요.
+- **내 발음 분석**: 내 말에서 한국어식으로 들린 소리(r/l, th, f/p, 모음 등)를 찾아 단어에 표시해요.
+- **반복 연습**: 아래 연습을 간격 반복(1·3·7·14·30일)으로 돌려요.
+  - 틀린 단어: 수업 속 내 발음과 원어민 발음을 비교해 듣고, 녹음해서 다시 비교해요.
+  - 교정 문장: 고친 문장으로 말해 봐요.
+  - 최소대립쌍 듣기 퀴즈: right/light처럼 헷갈리는 소리를 귀로 구분해요.
+  - 문장 섀도잉: 선생님 문장을 듣고 따라 말해요.
+
+폰과 PC 브라우저에서 모두 쓸 수 있어요. 홈 화면에 추가하면 앱처럼 열려요.
+
+---
+
+## 1. 화면
+
+| 탭 | 내용 |
+|---|---|
+| 🏠 홈 | UVic D-day, 오늘의 연습(복습·새 항목), 연속 학습, **내 발음 약점 Top 3**와 수업별 추이, 최근 수업, 다음 수업에서 선생님께 확인할 것 |
+| 🎧 수업 | 수업 목록 → **플레이어**에서 스크립트·리포트·발음 탭 |
+| 🔁 연습 | 오늘의 연습(SRS), 최소대립쌍 듣기, 문장 섀도잉, 연습 항목 전체 |
+| 👄 발음 | 한국인에게 흔한 발음 패턴 14가지. 입모양·혀 위치 설명, 최소대립쌍, **내 수업에서 걸린 단어**, 오류율 추이 |
+| 📈 기록 | 수업별 발음 표시율·말 속도(WPM)·발화 비율·um/uh 빈도 차트, 연습 통계, 설정, 진도 내보내기/가져오기 |
+
+### 수업 플레이어
+
+- **문장 클릭 재생**: 재생 중인 문장과 단어를 강조하고 자동으로 스크롤해요.
+- **재생 조절**: 0.75 / 0.9 / 1 / 1.25배속, 🔁 문장 반복, ⏸ 문장마다 멈춤(따라 말하기용), ⏮⏭ 문장 이동이 있어요.
+- **🙈 가리기**: 선생님 말을 흐리게 가려요. 먼저 듣고, 더블클릭하거나 길게 눌러 확인해요.
+- **보기 필터**: 전체, 선생님만, 나만, 문제 단어만 골라 볼 수 있어요.
+- **문장별 기능**: 문장을 누르면 ✍️ 받아쓰기와 🎙 따라 말하기 버튼이 나와요. 녹음하면 음성인식 결과를 단어 단위로 비교해 줘요.
+- **문제 단어 표시**: 내 말 속 문제 단어에 밑줄이 그어져요(빨강 물결 = 확정, 노랑 점선 = 후보). 누르면 단어 카드가 열려요.
+- **단축키**: Space(재생/멈춤), ←/→(이전/다음 문장), R(문장 반복)
+
+### 단어 카드 (연습의 기본 단위)
+
+1. **수업 속 내 발음** ▶: 실제 수업에서 내가 말한 그 순간이에요. 어떤 소리가 무엇으로 들렸는지도 보여 줘요(예: ɹ → l).
+2. **원어민 발음** ▶: 위키낱말사전·Lingua Libre의 **사람 녹음**이에요. 누를 때마다 다른 사람 목소리가 나오고, 기본은 캐나다 → 미국 순이에요. YouGlish 링크도 있어요.
+3. **선생님이 말한 순간** ▶: 수업에서 선생님이 같은 단어를 말한 부분이에요. 듣기·맥락용이에요.
+4. **👄 이렇게 내요**: 입모양과 혀 위치 팁이에요.
+5. **🎙 따라 말하기**: 녹음하면 내 녹음을 바로 들려줘요.
+   - **⇄ 정답 → 나**를 누르면 정답과 내 녹음을 이어서 들을 수 있어요.
+   - 브라우저 음성인식으로 "기계가 알아들었나"를 확인해요.
+   - 녹음은 기기에 쌓여서 **처음의 나와 지금의 나**를 비교할 수 있어요.
+6. **평가**: 😣 다시 / 🤔 애매 / 😀 좋아요 → 다음 복습일이 정해져요.
+
+---
+
+## 2. 어떤 방법을 썼나 (실제 서비스·연구 참고)
+
+| 출처 | 효과적인 방식 | SpeakLoop |
+|---|---|---|
+| ELSA Speak | 단어·음소 단위 피드백, 문제 소리 색 표시 | 문제 단어 색 밑줄, "ɹ → l로 들림" 같은 음소 표시, 입모양 팁 |
+| BoldVoice | 소리별 레슨 | 발음 사전 (패턴별 설명·연습) |
+| Speechling | 듣기 → 녹음 → 비교, 사람 코치 | 원어민 ↔ 내 녹음 번갈아 듣기. 사람 코치 역할은 실제 선생님에게 맡겨요 ("선생님께 확인할 것") |
+| Language Reactor | 대화형 자막, 줄 단위 반복·자동 멈춤 | 문장 클릭 재생, 문장 반복, 문장마다 멈춤 |
+| YouGlish | 영상 속 실제 발음 | 단어 카드의 YouGlish 링크 (캐나다 억양 우선) |
+| HVPT 연구 (메타분석) | 여러 화자의 최소대립쌍 **듣기 구분 훈련**이 인식과 발음을 함께 개선 | 최소대립쌍 듣기 퀴즈 (여러 원어민 녹음 중 무작위) |
+| 섀도잉 연구 | 알아듣기 쉬운 정도·운율 향상 | 문장 섀도잉, 플레이어의 문장마다 멈춤 |
+| 간격 반복 | 잊을 때쯤 복습 | Leitner 1·3·7·14·30일 |
+
+참고:
+- [ELSA vs BoldVoice](https://www.talkdrill.com/blog/compare/elsa-speak-vs-bold-voice/) · [ELSA vs Speechling](https://www.talkdrill.com/blog/compare/elsa-speak-vs-speechling/)
+- [HVPT 메타분석 (인식)](https://www.cambridge.org/core/product/6ABB8C1F32D88D53EA8D05A4565E76F6/core-reader) · [HVPT 메타분석 (발음)](https://www.cambridge.org/core/product/E38D8F5CE65DC708137B0E95F97C6BC7/core-reader)
+- [섀도잉 리뷰](https://ora.ox.ac.uk/objects/uuid:3104cae1-3a6b-400a-b173-de44384238d2) · [음소 인식 기반 발음 평가](https://arxiv.org/pdf/2506.12067)
+
+---
+
+## 3. 처리 방식 (Mac에서, 무료 · 로컬)
+
+```
+녹음 mp3 ─┬─ ffmpeg ─ 분석용 16kHz wav / 재생용 m4a (모노 48kbps, 20분 ≈ 7MB)
+          ├─ 전사: mlx-whisper large-v3-turbo (Apple GPU, 단어 단위 시간)
+          ├─ 화자 구분: sherpa-onnx (pyannote 분할 + WeSpeaker 임베딩) + 나·선생님 목소리 프로필로 줄마다 재확인
+          ├─ 발음 분석 (내 말만): wav2vec2 음소 모델로 "한국인 오류 가설 검정"
+          └─ 리포트: Claude Code /analyze-lesson → analysis.json
+```
+
+**발음 분석 방법**
+- 각 단어의 정답 음소(espeak-ng)와 한국인에게 흔한 변형을 비교해요. 예를 들어 right는 정답 `ɹ aɪ t`와 변형 `l aɪ t`를 비교해요.
+- 음소 인식 모델(`facebook/wav2vec2-xlsr-53-espeak-cv-ft`)로 둘 중 어느 쪽이 내 음성에 더 잘 맞는지 확률을 계산해요.
+- 변형 쪽이 확실히 더 잘 맞으면 그 소리를 오류로 표시해요.
+- **기준값은 원어민 낭독 73문장(LibriSpeech)에서 오탐률을 재서 정했어요.** 원어민은 대부분 패턴에서 0~2%만 걸리는 수준이에요(`uv run pipeline/calibrate.py`).
+- 같은 검사를 선생님 말에도 돌려 비교했어요.
+  - r/l: 나 21%, 선생님 3%, 원어민 0%로 확실한 약점이에요.
+  - f/v/th: 선생님도 꽤 걸려요(필리핀 영어 특징). 그래서 **발음 기준은 원어민 사람 녹음**으로 잡고, 선생님 음성은 듣기·맥락용으로 써요.
+- 자연스러운 대화의 자동 판정이라 틀릴 수 있어요. 한 단어보다 **여러 번 반복되는 패턴과 추이**를 보세요.
+
+---
+
+## 4. 새 수업 추가
+
+Claude Code에서 아래 한 줄이면 처리 → 리포트 → 배포까지 끝나요.
+
+```
+/add-lesson ~/Downloads/2026-12-04*.mp3
+```
+
+직접 하려면:
+
+```bash
+cd ~/Github/speakloop
+uv run pipeline/process.py ~/Downloads/2026-12-04*.mp3   # 수업당 약 3분
+# Claude Code에서: /analyze-lesson 2026-12-04            # 교정 리포트
+uv run pipeline/validate.py 2026-12-04                   # 형식 검사 + 목록 갱신
+# docs/sw.js 의 VERSION 날짜 올리기
+git add docs pipeline .claude && git commit -m "수업 추가: 2026-12-04" && git push
+```
+
+- 파일명에 날짜(YYYY-MM-DD)가 있어야 해요. 녹음 프로그램 기본 이름(`2026-11-02 21-20-21.mp3`)이면 그대로 돼요.
+- "나"는 저장된 목소리 프로필로 자동으로 찾아요. 틀렸으면 `uv run pipeline/process.py --set-me <날짜> <화자번호>`로 고쳐요.
+- **녹음 팁**: 11/23 수업은 내 마이크 소리가 거의 녹음되지 않아서 듣기용으로만 표시돼요. 녹음 프로그램이 **마이크와 상대 소리를 둘 다** 녹음하는지 확인하세요.
+
+### 처음 설치 (이미 되어 있음)
+```bash
+brew install ffmpeg espeak-ng uv
+uv sync                      # 파이썬 패키지
+# 화자 구분 모델 (models/ 폴더, git 제외)
+curl -L -o models/seg.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2 && tar xjf models/seg.tar.bz2 -C models
+curl -L -o models/wespeaker_en_voxceleb_resnet34_LM.onnx https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx
+```
+Whisper·음소 모델(약 3GB)은 처음 실행할 때 자동으로 받아요.
+
+---
+
+## 5. 보기 · 배포
+
+- **Mac에서 미리 보기**: `uv run pipeline/serve.py` → http://localhost:8000
+  - 일반 `python -m http.server`는 음성 구간 재생(Range 요청)이 안 돼요.
+- **공개 주소**: GitHub Pages(`main` 브랜치 `/docs` 폴더)로 배포해요.
+  - 폰 Safari·Chrome에서 열고 **홈 화면에 추가**하세요. https라서 마이크 녹음이 돼요.
+  - `noindex`라 검색에는 안 나오지만, **주소를 아는 사람은 스크립트와 수업 음성을 볼 수 있어요.**
+- **진도**: 기기마다 따로 저장돼요(localStorage). 기록 탭의 내보내기/가져오기로 옮겨요. 내 녹음은 기기 안(IndexedDB)에만 있어요.
+
+---
+
+## 6. 폴더 구조
+
+```
+pipeline/   process.py(전체 처리) audio · transcribe · diarize · segment · phonemes · patterns · stats · index
+            dump.py(리포트용 스크립트 출력) validate.py(리포트 검사) calibrate.py(오탐률 점검) serve.py(미리 보기)
+.claude/commands/   analyze-lesson.md · add-lesson.md
+docs/       웹앱 (빌드 없음) index.html · style.css · app.js · js/(core·voice·recorder·practice·player) · sw.js
+            data/lessons.json(목록) · data/deck.json(연습 항목) · data/patterns.js(발음 패턴 설명)
+            data/lessons/<날짜>/ transcript.json · pron.json · analysis.json
+            media/<날짜>.m4a
+recordings/ work/ models/ pipeline/profile/   (git 제외: 원본·중간 파일·모델·목소리 프로필)
+```
+
+## 7. 업그레이드 후보
+
+- **Azure 발음 평가**: 연습 녹음을 즉시 음소·운율 단위로 채점해요. 무료 엔진이 아쉬울 때 붙여요.
+- **Mac 로컬 채점 서버**: 같은 wav2vec2 모델로 연습 녹음도 음소 단위로 채점해요(Mac에서만).
+
+## 출처 · 라이선스
+
+- 원어민 단어 녹음: Wikimedia Commons(Wiktionary 녹음, Lingua Libre), CC BY-SA. 녹음자 정보는 각 파일 페이지에 있어요.
+- 모델:
+  - Whisper large-v3-turbo (MIT)
+  - wav2vec2-xlsr-53-espeak-cv-ft (Apache-2.0)
+  - pyannote segmentation-3.0 (MIT)
+  - WeSpeaker ResNet34 (Apache-2.0)
+- 개인 학습용 프로젝트예요.

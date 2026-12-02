@@ -1,0 +1,270 @@
+{
+ "id": "2026-11-04",
+ "title": "여행 질문 마무리 · 선거 이야기",
+ "summary": "지난 시간에 못 한 여행 질문(꿈의 여행지 남극, 러시아 바이칼 사우나 후 찬물 입수, 필리핀 음식)을 이어서 하고, ‘선거’ 지문을 읽은 뒤 투표·대통령의 역할·후보 토론·소셜 미디어의 영향을 이야기했다. 긴 경험담을 끝까지 풀어낸 점은 좋았지만 이번에도 지난 일을 현재형으로 말했고, these days·social media 같은 기본 표현에서 한국식 표현(this day, SNS)이 나왔다.",
+ "topics": [
+  "여행 경험",
+  "러시아·바이칼",
+  "필리핀 음식",
+  "선거와 투표",
+  "소셜 미디어"
+ ],
+ "corrections": [
+  {
+   "type": "vocab",
+   "by": "teacher",
+   "l": 90,
+   "ref_l": 91,
+   "said": "The soup is really have deep deep…",
+   "better": "The soup has a really rich flavor. It's savory.",
+   "why": "선생님이 flavor / savory로 바로 이어 줬어요. ‘국물 맛이 깊다’는 rich flavor, 짭짤·감칠맛은 savory예요."
+  },
+  {
+   "type": "expression",
+   "by": "teacher",
+   "l": 31,
+   "ref_l": 32,
+   "said": "The temperature is very low so I want to experience that air.",
+   "better": "I want to experience the freezing cold weather.",
+   "why": "‘그 공기를 느끼고 싶다’는 영어에선 weather로 말해요. 선생님이 ‘experience the very cold weather’로 바꿔 말해 줬어요."
+  },
+  {
+   "type": "grammar",
+   "by": "teacher",
+   "l": 131,
+   "ref_l": 133,
+   "said": "Because someone needs president.",
+   "better": "Because a country needs a leader.",
+   "why": "셀 수 있는 명사 president / leader 앞에 a가 필요해요. 선생님은 ‘to change the leaders of the country’로 이어 줬어요."
+  },
+  {
+   "type": "vocab",
+   "by": "teacher",
+   "l": 181,
+   "ref_l": 185,
+   "said": "They communicate each other in the TV show.",
+   "better": "The candidates debate each other on TV.",
+   "why": "후보 토론은 debate예요. communicate는 with가 필요하고(communicate with each other), TV는 on TV라고 해요."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 35,
+   "ref_l": null,
+   "said": "Now it's not too much cold.",
+   "better": "It's not that cold right now.",
+   "why": "형용사 cold 앞에는 much를 못 써요. ‘그렇게 춥지 않다’는 not that cold / not so cold."
+  },
+  {
+   "type": "vocab",
+   "by": "claude",
+   "l": 36,
+   "ref_l": null,
+   "said": "This day temperature is 6 degrees in morning.",
+   "better": "These days, it's about 6 degrees in the morning.",
+   "why": "‘요즘’은 these days예요 (this day ✗). in the morning에는 the가 필요해요. 194줄에서도 this day가 나왔어요."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 48,
+   "ref_l": null,
+   "said": "I'm going to Russia with my family.",
+   "better": "I went to Russia with my family.",
+   "why": "이미 다녀온 여행이에요. ‘I'm going to’는 앞으로 갈 계획이라는 뜻이 돼서 상대가 헷갈려요."
+  },
+  {
+   "type": "vocab",
+   "by": "claude",
+   "l": 42,
+   "ref_l": null,
+   "said": "When I go to Russia, I go to Baikal River.",
+   "better": "When I went to Russia, I visited Lake Baikal.",
+   "why": "바이칼은 강이 아니라 호수라서 Lake Baikal이라고 해요(호수 이름 앞에 Lake). 지난 일이라 went / visited."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 50,
+   "ref_l": null,
+   "said": "Next to that river, have sauna.",
+   "better": "There was a sauna next to the lake.",
+   "why": "‘~이 있었다’는 There was ~ 로 시작해요. have만 쓰면 누가 가졌는지 주어가 빠져요."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 70,
+   "ref_l": null,
+   "said": "I can't remember what is that.",
+   "better": "I can't remember what it was.",
+   "why": "문장 안에 들어간 의문문은 평서문 순서예요 (what is that ✗ → what it was)."
+  },
+  {
+   "type": "expression",
+   "by": "claude",
+   "l": 93,
+   "ref_l": null,
+   "said": "you said what you say about",
+   "better": "Sorry, what did you say?",
+   "why": "질문을 놓쳤을 때 짧게 되묻는 표현이에요. ‘Sorry, could you repeat that?’도 좋아요."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 98,
+   "ref_l": null,
+   "said": "But all most countries I went to was so young age.",
+   "better": "But I was very young when I went to most of those countries.",
+   "why": "‘어렸을 때’는 when I was young으로 말해요. ‘대부분의 나라’는 most countries / most of those countries (all most ✗)."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 147,
+   "ref_l": null,
+   "said": "Oh yeah, I vote.",
+   "better": "Yes, I voted.",
+   "why": "지난 선거에서 투표한 거라 voted예요. I vote는 ‘(평소에) 투표한다’는 뜻이에요."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 149,
+   "ref_l": null,
+   "said": "He or she will deal every task.",
+   "better": "He or she has to deal with everything.",
+   "why": "deal은 with와 함께 써요 (deal with). handle everything이라고 해도 돼요."
+  },
+  {
+   "type": "vocab",
+   "by": "claude",
+   "l": 198,
+   "ref_l": null,
+   "said": "This day people don't watch TV so everyone watch SNS like Instagram and YouTube.",
+   "better": "These days, people don't watch TV. Everyone uses social media like Instagram and YouTube.",
+   "why": "SNS는 한국식 표현이라 캐나다에선 거의 안 써요 → social media. everyone은 단수라 uses(watches)예요."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 197,
+   "ref_l": null,
+   "said": "Social media is very number one influence to people.",
+   "better": "Social media has the biggest influence on people.",
+   "why": "influence는 on과 함께 써요 (influence on people). ‘가장 큰’은 the biggest."
+  }
+ ],
+ "pronunciation": [
+  {
+   "word": "river",
+   "p": "R_L",
+   "by": "model",
+   "l": 45,
+   "note": "river의 첫 r이 l처럼 들려 ‘liver(간)’와 비슷해져요. 이 수업에서 5번 나왔어요. 입술을 동그랗게 내밀고 혀끝은 어디에도 닿지 않게 ‘(우)r-’로 시작하세요."
+  },
+  {
+   "word": "really",
+   "p": "R_L",
+   "by": "model",
+   "l": 62,
+   "note": "really의 r이 l로 들려요(6번). r 다음 l까지 있어 어려운 단어예요. 천천히 ‘(우)뤼-을리’."
+  },
+  {
+   "word": "that",
+   "p": "DH",
+   "by": "model",
+   "l": 61,
+   "note": "that·the·then의 th가 d로 나가요(이번 수업 26번). 혀끝을 윗니 끝에 살짝 대고 목을 울리며 ‘ð’."
+  },
+  {
+   "word": "have",
+   "p": "V_B",
+   "by": "model",
+   "l": 50,
+   "note": "have의 끝 v가 b로 들려요(‘해브’). 윗니를 아랫입술 안쪽에 대고 바람을 진동시키듯 ‘vvv’로 끝내세요."
+  },
+  {
+   "word": "think",
+   "p": "TH",
+   "by": "model",
+   "l": 171,
+   "note": "think·thing의 th가 s(‘씽크’)로 들려요. 4번 중 4번이에요. 혀끝을 이 사이로 살짝 내밀고 바람만 내보내요."
+  },
+  {
+   "word": "map",
+   "p": "AE_E",
+   "by": "model",
+   "l": 73,
+   "note": "map의 a(æ)가 ‘메’에 가까워요. 입을 더 크게 벌려 ‘애’와 ‘아’ 사이로."
+  }
+ ],
+ "expressions": [
+  {
+   "en": "Nice to hear your voice again tonight.",
+   "ko": "오늘 밤 다시 목소리 들으니 좋네요",
+   "l": 4
+  },
+  {
+   "en": "I cannot bear the cold.",
+   "ko": "추위를 못 견뎌요 (bear = 참다)",
+   "l": 39
+  },
+  {
+   "en": "What's the most memorable experience you've had while traveling?",
+   "ko": "여행하면서 가장 기억에 남는 경험은?",
+   "l": 41
+  },
+  {
+   "en": "You're so adventurous.",
+   "ko": "정말 모험심이 많네요",
+   "l": 92
+  },
+  {
+   "en": "Aside from Russia and the Philippines, …",
+   "ko": "러시아와 필리핀 말고도 …",
+   "l": 92
+  },
+  {
+   "en": "I'm not familiar with that issue.",
+   "ko": "그 일은 잘 몰라요",
+   "l": 140
+  },
+  {
+   "en": "The country will be in chaos.",
+   "ko": "나라가 혼란에 빠질 거예요",
+   "l": 174
+  },
+  {
+   "en": "Some of their words are believable.",
+   "ko": "그들 말 중 일부는 믿을 만해요",
+   "l": 187
+  },
+  {
+   "en": "In just one click, you can spread a lot of information.",
+   "ko": "클릭 한 번으로 많은 정보를 퍼뜨릴 수 있어요",
+   "l": 201
+  },
+  {
+   "en": "If you could run for election, what position would you want?",
+   "ko": "선거에 출마한다면 어떤 자리를 원해요? (run for = 출마하다)",
+   "l": 202
+  }
+ ],
+ "strengths": [
+  "바이칼 사우나 → 찬물 입수 경험을 단어가 막혀도 끝까지 설명했어요. 대화에서 가장 생생한 부분이었어요.",
+  "모르는 걸 찾을 때 ‘Let me see.’로 시간을 벌었어요. 원어민도 자주 쓰는 자연스러운 표현이에요.",
+  "‘Do you know that issue?’로 선생님에게 질문을 돌려 대화를 이어 갔어요."
+ ],
+ "next_focus": [
+  "지난 일은 과거형으로: I'm going to → I went to, I vote → I voted",
+  "한국식 표현 바꾸기: this day → these days, SNS → social media",
+  "r/l: river, really — 최소대립쌍(river/liver)부터"
+ ],
+ "ask_teacher": [
+  "When I say 'river', does it sound like 'liver'? (river의 r 확인)",
+  "In Korea we say 'SNS'. Do people in the Philippines say 'social media'? (SNS 대신 쓰는 말)",
+  "Can you check my 'th' in 'think' and 'that'? (th 발음 확인)",
+  "Is 'I warmed up in the sauna and then jumped into the cold river' natural? (사우나 경험 말하기)"
+ ]
+}

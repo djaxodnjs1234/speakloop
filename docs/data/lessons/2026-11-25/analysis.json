@@ -1,0 +1,78 @@
+{
+ "id": "2026-11-25",
+ "title": "선생님의 첫 직장 이야기 · 좋은 상사란",
+ "summary": "연결이 끊겨 선생님이 폰으로 다시 걸어 시작했다. 오늘 하루, 추운 날씨와 필리핀이 그립다는 이야기를 하고, 선생님이 한국 보일러 회사에서 매니저로 일했던 경험(김 사장님)을 길게 들었다. 이어서 내 아르바이트 경험(친절했던 사장님), 요즘 한국의 사장님들, ‘나는 어떤 상사가 될까’를 이야기했다. 이번 수업은 내 목소리가 작게 녹음돼 내 말 일부가 엉뚱하게 전사됐다(예: 39~44줄 반복, 141~142줄). 그래서 교정은 확실히 들리는 문장만 골랐다. 선생님의 긴 이야기는 듣기 연습에 좋다.",
+ "topics": ["오늘 하루", "날씨", "선생님의 첫 직장", "아르바이트 경험", "좋은 상사"],
+ "corrections": [
+  {"type": "grammar", "by": "claude", "l": 18, "ref_l": null,
+   "said": "So today, it's so busy day.", "better": "So today was a really busy day.",
+   "why": "so 뒤에는 명사가 바로 못 와요 (so busy day ✗). a really busy day 또는 such a busy day. 하루가 다 지났으니 was."},
+  {"type": "grammar", "by": "claude", "l": 37, "ref_l": null,
+   "said": "Oh, not tired.", "better": "No, I'm not tired.",
+   "why": "짧게 답해도 주어와 동사를 넣으면 훨씬 자연스러워요: No, I'm not. / Not really."},
+  {"type": "grammar", "by": "claude", "l": 60, "ref_l": null,
+   "said": "Because I have many good memories in Philippines.", "better": "Because I have a lot of good memories in the Philippines.",
+   "why": "나라 이름이 복수형(섬들)이라 꼭 the Philippines라고 해요. 11/02 수업에서도 the가 빠졌어요."},
+  {"type": "grammar", "by": "claude", "l": 72, "ref_l": 73,
+   "said": "So you mean you have experienced work in Manila?", "better": "So you've worked in Manila before?",
+   "why": "‘~해 본 적 있다’는 have + 과거분사 하나로 충분해요 (have worked). experience를 같이 쓰지 않아요."},
+  {"type": "grammar", "by": "claude", "l": 106, "ref_l": null,
+   "said": "You manage some students or other employees?", "better": "Did you manage other employees?",
+   "why": "선생님이 예전에 한 일이라 과거형 의문문 Did you ~? 이에요."},
+  {"type": "vocab", "by": "claude", "l": 117, "ref_l": 118,
+   "said": "How does this plan do you think?", "better": "What does the company make?",
+   "why": "선생님이 ‘보일러를 만든다’고 답한 걸 보면 회사(공장)가 뭘 만드는지 물은 거예요. 공장은 plant / factory, ‘무엇을 만드나요’는 What does ~ make?"},
+  {"type": "vocab", "by": "claude", "l": 169, "ref_l": null,
+   "said": "So I have many mistakes.", "better": "So I made a lot of mistakes.",
+   "why": "실수는 ‘하다’가 아니라 make a mistake예요. 지난 아르바이트 이야기라 made."},
+  {"type": "expression", "by": "claude", "l": 177, "ref_l": null,
+   "said": "He really thinking of us.", "better": "He really cared about us.",
+   "why": "‘우리를 진심으로 생각해 줬다’는 cared about us. thinking만 쓰면 동사가 빠진 문장이에요."},
+  {"type": "grammar", "by": "claude", "l": 178, "ref_l": null,
+   "said": "So that's, it's very good experience.", "better": "So it was a really good experience.",
+   "why": "experience(경험 한 번)는 셀 수 있어서 a가 필요하고, 지난 일이라 was."},
+  {"type": "expression", "by": "claude", "l": 192, "ref_l": null,
+   "said": "The world is changed, right?", "better": "Times have changed, right?",
+   "why": "‘세상이 변했잖아요’는 Times have changed. 가 가장 자연스러운 표현이에요. ‘The world has changed’도 돼요 (is changed ✗)."},
+  {"type": "vocab", "by": "claude", "l": 199, "ref_l": null,
+   "said": "So, both of them can't feel angry, and both are always kind.", "better": "So bosses can't get angry. They have to be kind.",
+   "why": "‘화를 내다’는 get angry예요. feel angry는 ‘화가 난 기분이다’라는 뜻이에요."},
+  {"type": "grammar", "by": "claude", "l": 208, "ref_l": 209,
+   "said": "If you mistake, you can't be angry.", "better": "If an employee makes a mistake, you shouldn't get angry.",
+   "why": "mistake는 명사라 make a mistake로 써요. 선생님도 ‘the boss can get angry’처럼 get angry를 썼어요."}
+ ],
+ "pronunciation": [
+  {"word": "can't", "p": "AE_E", "by": "model", "l": 48, "note": "can't의 a(æ)가 ‘에’에 가까워요. 북미에선 can(약하게 ‘큰’)과 can't(강하게 ‘캐-앤ㅌ’)를 모음 길이와 강세로 구분해요. t는 거의 안 들려요."},
+  {"word": "really", "p": "R_L", "by": "model", "l": 47, "note": "really의 r이 l로 들려요. 여섯 수업 내내 나온 단어예요. ‘(우)뤼-을리’를 천천히 10번 연습해 보세요."},
+  {"word": "months", "p": "TH", "by": "model", "l": 167, "note": "months의 th가 s로 합쳐져 ‘먼스’로 들려요. 혀를 이 사이에 살짝 댔다가 s로 넘어가요(‘먼θ스’)."},
+  {"word": "angry", "p": "AE_E", "by": "model", "l": 193, "note": "angry의 a(æ)가 ‘엥’으로 들려요. 입을 크게 벌려 ‘앵-그리’."}
+ ],
+ "expressions": [
+  {"en": "I'm going to call you again. Hold on a second, okay?", "ko": "다시 걸게요, 잠깐만요", "l": 2},
+  {"en": "Can you hear a noise in the background?", "ko": "뒤에서 잡음 들려요?", "l": 8},
+  {"en": "You must be very tired.", "ko": "많이 피곤하겠어요", "l": 36},
+  {"en": "I'm currently applying for a job abroad.", "ko": "지금 해외 일자리에 지원하는 중이에요", "l": 68},
+  {"en": "Basically speaking, I was a fresh graduate at that time.", "ko": "쉽게 말하면 그때 갓 졸업한 상태였어요", "l": 99},
+  {"en": "Maybe they thought I could converse in Korean.", "ko": "아마 내가 한국어로 대화할 수 있다고 생각했나 봐요", "l": 103},
+  {"en": "I cannot stand getting scolded every time, even though I did my very best.", "ko": "최선을 다해도 매번 혼나는 걸 못 견디겠어요", "l": 147},
+  {"en": "I want to have peace of mind. I wanted to resign.", "ko": "마음 편히 살고 싶어서 그만두고 싶었어요", "l": 153},
+  {"en": "Based on my experience, …", "ko": "제 경험으로는 …", "l": 186},
+  {"en": "Are you going to be a kind boss or a not-so-kind boss?", "ko": "친절한 상사가 될 거예요, 아닌 상사가 될 거예요?", "l": 202}
+ ],
+ "strengths": [
+  "선생님 이야기를 듣고 ‘Did you manage employees?’, ‘What does the company make?’처럼 계속 질문해서 이야기를 끌어냈어요.",
+  "내 아르바이트 경험과 친절했던 사장님 이야기를 했어요. 경험을 예로 들어 의견을 말하는 연습이 됐어요.",
+  "‘A kind boss.’처럼 질문에 먼저 결론부터 답했어요."
+ ],
+ "next_focus": [
+  "녹음 전 마이크 음량 확인: 이번엔 내 목소리가 선생님보다 작게 녹음됐어요",
+  "make 짝꿍: make a mistake, get angry, care about",
+  "the Philippines, a good experience처럼 관사 챙기기"
+ ],
+ "ask_teacher": [
+  "Can you hear the difference when I say 'can' and 'can't'? (can / can't 구분)",
+  "Is 'Times have changed' natural when I talk about bosses these days? (세상이 변했다)",
+  "When I talked about my part-time job, which parts were hard to understand? (알아듣기 어려웠던 부분)",
+  "Is my voice loud and clear today? (마이크 음량 확인)"
+ ]
+}

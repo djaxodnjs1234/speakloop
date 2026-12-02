@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SpeakLoop</title>
+  <meta name="description" content="내 영어 수업 녹음으로 하는 듣기·발음 교정 플랫폼">
+  <!-- 공개 주소이지만 검색 엔진에는 노출하지 않음 -->
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#4338ca" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="manifest" href="manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="SpeakLoop">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <nav class="tabbar" aria-label="메뉴">
+      <a class="brand-side" href="#/home"><img class="logo-img" src="icons/icon-192.png" alt=""> SpeakLoop</a>
+      <a class="tab" data-tab="home" href="#/home"><span class="tab-ico" aria-hidden="true">🏠</span><span>홈</span></a>
+      <a class="tab" data-tab="lessons" href="#/lessons"><span class="tab-ico" aria-hidden="true">🎧</span><span>수업</span></a>
+      <a class="tab" data-tab="practice" href="#/practice"><span class="tab-ico" aria-hidden="true">🔁</span><span>연습</span></a>
+      <a class="tab" data-tab="sounds" href="#/sounds"><span class="tab-ico" aria-hidden="true">👄</span><span>발음</span></a>
+      <a class="tab" data-tab="stats" href="#/stats"><span class="tab-ico" aria-hidden="true">📈</span><span>기록</span></a>
+    </nav>
+    <main id="view" class="view"></main>
+  </div>
+
+  <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
+  <div id="sheet" class="sheet" role="dialog" aria-modal="true" hidden></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="data/patterns.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/voice.js"></script>
+  <script src="js/recorder.js"></script>
+  <script src="js/practice.js"></script>
+  <script src="js/player.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+{
+ "id": "2026-11-23",
+ "title": "스마트폰 — 듣기용 수업 (내 마이크 녹음 안 됨)",
+ "summary": "주말 이야기(부모님 댁 방문, 테니스)로 시작해서, 선생님이 ‘스마트폰’ 지문을 읽어 주고 스마트폰의 장단점, 스마트폰 없는 삶, 군대(한국 군 복무와 필리핀 비교), 인간관계, 집중력을 이야기했다. 2분쯤부터 내 마이크 소리가 거의 녹음되지 않아 내 답은 대부분 빠졌다. 선생님도 마이크를 바꾸고 다시 전화를 걸었다. 그래서 이 수업은 선생님 말 듣기·섀도잉용으로 쓰고, 지문 낭독(49~58줄)은 천천히 또박또박 읽어서 섀도잉 연습에 좋다.",
+ "topics": ["주말", "스마트폰", "군 복무", "인간관계와 집중력", "녹음 문제"],
+ "corrections": [
+  {"type": "grammar", "by": "claude", "l": 12, "ref_l": null,
+   "said": "I have to visit my house again.", "better": "I went back to my parents' place again.",
+   "why": "지난 주말 일이라 과거형이에요. 부모님 댁은 my parents' place / my parents' house라고 해요. my house라고 하면 내가 사는 집이 돼요."},
+  {"type": "grammar", "by": "teacher", "l": 13, "ref_l": 14,
+   "said": "And I play tennis.", "better": "And I played tennis with my friends.",
+   "why": "주말에 한 일이라 played예요. 선생님이 ‘with your friends?’로 물어본 것처럼 누구와 했는지 붙이면 대화가 이어져요."},
+  {"type": "grammar", "by": "claude", "l": 18, "ref_l": null,
+   "said": "Because my home and the university is the same area.", "better": "Because my parents' house and my university are in the same area.",
+   "why": "주어가 둘이라 are, ‘같은 지역에 있다’는 be in the same area (in 필요)."},
+  {"type": "expression", "by": "claude", "l": 30, "ref_l": 31,
+   "said": "So your voice is a little noisy.", "better": "There's some noise on your mic. / Your voice is breaking up a little.",
+   "why": "선생님이 ‘monstrate?’라며 못 알아들었어요. 화상 수업에서는 ‘There's some noise on your mic’, ‘You're breaking up’이 바로 통하는 표현이에요."},
+  {"type": "expression", "by": "claude", "l": 45, "ref_l": null,
+   "said": "Yes, I didn't hear your voice.", "better": "Sorry, I couldn't hear you. Could you say that again?",
+   "why": "‘안 들렸어요’는 I couldn't hear you. hear your voice보다 짧고 자연스러워요."}
+ ],
+ "pronunciation": [
+  {"word": "university", "p": "V_B", "by": "model", "l": 18, "note": "university 가운데 v가 b로 들려요(‘유니버시티’의 ㅂ). 윗니를 아랫입술에 대고 ‘v’."},
+  {"word": "voice", "p": "V_B", "by": "model", "l": 30, "note": "voice의 v도 b(‘보이스’)로 들리는 후보예요. ‘boys’와 헷갈리지 않게 v를 길게 시작해요."},
+  {"word": "think", "p": "TH", "by": "model", "l": 11, "note": "think의 th가 s(‘씽크’)로 들려요. 다른 수업에서도 계속 나오는 패턴이에요."}
+ ],
+ "expressions": [
+  {"en": "Oh, that's quick.", "ko": "빨리 들어왔네요", "l": 0},
+  {"en": "How am I going to describe my weekend?", "ko": "내 주말을 어떻게 설명하지?", "l": 26},
+  {"en": "Hold on a second, I'm just going to replace my microphone.", "ko": "잠깐만요, 마이크 좀 바꿀게요", "l": 33},
+  {"en": "I am planning to change my career.", "ko": "진로를 바꿀 계획이에요", "l": 40},
+  {"en": "Too much time on a smartphone can hurt your eyes.", "ko": "스마트폰을 너무 오래 보면 눈이 상해요", "l": 57},
+  {"en": "It is good to take a break and enjoy other activities too.", "ko": "쉬면서 다른 활동도 즐기는 게 좋아요", "l": 58},
+  {"en": "Whether we like it or not, …", "ko": "좋든 싫든 …", "l": 93},
+  {"en": "They're hard-headed.", "ko": "고집이 세요", "l": 98},
+  {"en": "You can communicate in an instant.", "ko": "즉시 연락할 수 있어요", "l": 133},
+  {"en": "Thank you so much for your patience.", "ko": "기다려 줘서 정말 고마워요", "l": 157}
+ ],
+ "strengths": [
+  "‘How was your weekend?’로 선생님에게 질문을 돌려줬어요.",
+  "선생님 소리에 잡음이 있다고 먼저 말했어요. 표현은 다듬어야 하지만 문제를 바로 말한 건 좋아요."
+ ],
+ "next_focus": [
+  "녹음 설정 확인: 녹음 프로그램이 내 마이크와 상대 소리를 둘 다 녹음하는지 수업 전에 10초 테스트하기",
+  "이 수업은 듣기용: 스마트폰 지문(49~58줄)을 ‘문장마다 멈춤’으로 섀도잉",
+  "주말 이야기는 과거형으로: played, went back"
+ ],
+ "ask_teacher": [
+  "Last time my microphone wasn't recorded. Could you ask me the military questions again? (녹음이 안 된 군대 질문 다시 답하기)",
+  "What does 'hard-headed' mean? Is it negative? (hard-headed 뜻)",
+  "Is 'There's some noise on your mic' the right way to say it? (상대 마이크 잡음 알리기)"
+ ]
+}

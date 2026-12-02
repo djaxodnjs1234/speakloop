@@ -1,0 +1,282 @@
+/* =========================================================
+   SpeakLoop — app.js : 화면 전환(해시 라우터)과 화면들
+   #/home · #/lessons · #/lesson/<id>[/<줄>] · #/practice · #/sounds · #/sound/<패턴> · #/stats
+   ========================================================= */
+(function (SL) {
+  'use strict';
+  var $ = SL.$, $$ = SL.$$, esc = SL.esc;
+  var view = $('#view');
+
+  function tab(name) { $$('.tab').forEach(function (t) { t.classList.toggle('is-active', t.getAttribute('data-tab') === name); }); }
+  function dday() { var n = SL.diffDays(SL.today(), SL.CONFIG.PROGRAM_START); return n > 0 ? 'D-' + n : n === 0 ? 'D-DAY' : '연수 ' + (1 - n) + '일차'; }
+  function pct(v) { return Math.round((v || 0) * 100) + '%'; }
+
+  /* ---------------- 홈 ---------------- */
+  function home() {
+    tab('home');
+    Promise.all([SL.data.lessons(), SL.data.deck()]).then(function (r) {
+      var lessons = r[0], deck = r[1], q = SL.Practice.queue(deck), latest = lessons[0];
+      var agg = SL.aggregatePatterns(lessons, 3);
+      var weak = Object.keys(agg).filter(function (k) { return agg[k].n >= 8 && agg[k].err > 0; })
+        .sort(function (a, b) { return agg[b].rate - agg[a].rate; }).slice(0, 3);
+      var t = SL.today(), d = SL.state.days[t] || { a: 0, rec: 0, mp: 0 };
+      view.innerHTML =
+        '<header class="hero">' +
+          '<div class="brand"><img class="logo-img" src="icons/icon-192.png" alt=""> SpeakLoop</div>' +
+          '<div class="dday">' + esc(SL.CONFIG.PROGRAM_NAME) + ' <b>' + dday() + '</b></div>' +
+        '</header>' +
+        '<section class="card today">' +
+          '<div class="today-l"><h2>오늘의 연습</h2><p><b>' + q.due.length + '</b> 복습 · <b>' + q.fresh.length + '</b> 새 항목</p>' +
+          '<p class="muted sm">🔥 ' + SL.currentStreak() + '일 연속 · 오늘 ' + d.a + '개 · 녹음 ' + (d.rec || 0) + '번</p></div>' +
+          '<button class="btn primary big" data-start' + (q.all.length ? '' : ' disabled') + '>' + (q.all.length ? '시작 ▶' : '오늘 완료 ✓') + '</button>' +
+        '</section>' +
+        (weak.length ? '<section class="card"><h3>내 발음 약점 Top ' + weak.length + ' <span class="muted sm">최근 3개 수업</span></h3>' +
+          weak.map(function (k, i) {
+            return '<a class="weak-row" href="#/sound/' + k + '"><span class="rank">' + (i + 1) + '</span><span class="wk-name">' + esc(SL.patName(k)) +
+              '<small>' + esc((SL.PAT[k] || {}).sym || '') + '</small></span>' + spark(agg[k].perLesson) + '<b class="wk-v">' + pct(agg[k].rate) + '</b></a>';
+          }).join('') + '<a class="more" href="#/sounds">발음 사전 전체 →</a></section>' : '') +
+        (latest ? '<section class="card"><h3>최근 수업</h3>' + lessonRow(latest) + '<a class="more" href="#/lessons">전체 ' + lessons.length + '개 →</a></section>' : emptyLessons()) +
+        '<section class="card quick">' +
+          '<a class="qk" href="#/practice/mp"><span>👂</span>최소대립쌍<br>듣기</a>' +
+          '<a class="qk" href="#/practice/shadow"><span>🗣</span>문장<br>섀도잉</a>' +
+          '<a class="qk" href="#/practice/list"><span>📋</span>연습 항목<br>전체</a>' +
+        '</section>' +
+        '<div data-ask></div>';
+      var b = $('[data-start]', view);
+      if (b) b.onclick = function () { SL.Sfx.unlock(); location.hash = '#/practice/today'; };
+      if (latest && latest.analyzed) SL.data.analysis(latest.id).then(function (an) {
+        if (an && an.ask_teacher && an.ask_teacher.length && view.isConnected)
+          $('[data-ask]', view).innerHTML = '<section class="card"><h3>🙋 다음 수업에서 선생님께</h3><ul class="plain ask">' + an.ask_teacher.slice(0, 4).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></section>';
+      });
+    });
+  }
+  function emptyLessons() { return '<section class="card"><p>아직 처리된 수업이 없어요. README의 “새 수업 추가”를 보세요.</p></section>'; }
+  function spark(pts) {
+    if (!pts || pts.length < 2) return '<span class="spark"></span>';
+    var w = 64, h = 22, max = Math.max.apply(null, pts.map(function (p) { return p[1]; }).concat([0.05]));
+    var d = pts.map(function (p, i) { return (i ? 'L' : 'M') + (i / (pts.length - 1) * w).toFixed(1) + ',' + (h - 2 - p[1] / max * (h - 4)).toFixed(1); }).join('');
+    return '<svg class="spark" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true"><path d="' + d + '"/></svg>';
+  }
+  function lessonRow(l) {
+    return '<a class="lesson-row" href="#/lesson/' + l.id + '">' +
+      '<div class="lr-date"><b>' + l.date.slice(5).replace('-', '/') + '</b><small>' + Math.round(l.duration / 60) + '분</small></div>' +
+      '<div class="lr-main"><div class="lr-title">' + esc(l.title || SL.fmtDate(l.date) + ' 수업') + '</div>' +
+        ((l.warn || []).indexOf('me_quiet') >= 0
+          ? '<div class="lr-meta"><span class="warn-tag">🎧 듣기용</span> 내 목소리가 거의 녹음되지 않은 수업' + (l.analyzed ? ' · 교정 ' + l.corrections : '') + '</div>'
+          : '<div class="lr-meta">' + ((l.warn || []).indexOf('me_soft') >= 0 ? '<span class="warn-tag">🎙 작게 녹음</span> ' : '') + '내 발화 ' + pct(l.me_ratio) + ' · ' + l.me_wpm + ' WPM · 발음 표시 <b class="red">' + l.flags_high + '</b>+' + l.flags_mid +
+            (l.analyzed ? ' · 교정 ' + l.corrections : ' · <span class="muted">리포트 없음</span>') + '</div>') + '</div><span class="chev">›</span></a>';
+  }
+
+  /* ---------------- 수업 목록 ---------------- */
+  function lessons() {
+    tab('lessons');
+    SL.data.lessons().then(function (ls) {
+      view.innerHTML = '<header class="page-h"><h1>수업</h1><p class="muted">필리핀 선생님과의 화상 수업 ' + ls.length + '개</p></header>' +
+        (ls.length ? '<section class="card list">' + ls.map(lessonRow).join('') + '</section>' : emptyLessons());
+    });
+  }
+
+  /* ---------------- 연습 ---------------- */
+  function practice(sub) {
+    tab('practice');
+    SL.data.deck().then(function (deck) {
+      if (sub === 'today') {
+        var q = SL.Practice.queue(deck);
+        if (!q.all.length) { location.hash = '#/practice'; return; }
+        return SL.Practice.session(view, q.all, '오늘의 연습', function () { location.hash = '#/home'; });
+      }
+      if (sub && sub.indexOf('mp') === 0) {
+        var pid = sub.split('/')[1];
+        if (pid) return SL.Practice.minimalPairs(view, pid, function () { location.hash = '#/practice/mp'; });
+        return mpPicker();
+      }
+      if (sub === 'shadow') return shadowStart();
+      if (sub === 'list') return itemList(deck);
+      var q2 = SL.Practice.queue(deck);
+      view.innerHTML = '<header class="page-h"><h1>연습</h1><p class="muted">들어 보고 → 따라 말하고 → 비교하고 → 반복</p></header>' +
+        '<a class="card pr-card" href="#/practice/today"><span class="pr-ico">🔁</span><div><h3>오늘의 연습</h3><p class="muted">복습 ' + q2.due.length + ' · 새 항목 ' + q2.fresh.length + ' — 내 수업에서 나온 발음 단어와 교정 문장</p></div><span class="chev">›</span></a>' +
+        '<a class="card pr-card" href="#/practice/mp"><span class="pr-ico">👂</span><div><h3>최소대립쌍 듣기</h3><p class="muted">right/light, think/sink… 여러 원어민 목소리로 귀 훈련 (HVPT)</p></div><span class="chev">›</span></a>' +
+        '<a class="card pr-card" href="#/practice/shadow"><span class="pr-ico">🗣</span><div><h3>문장 섀도잉</h3><p class="muted">최근 수업의 선생님 문장을 듣고 리듬·억양까지 따라 하기</p></div><span class="chev">›</span></a>' +
+        '<a class="card pr-card" href="#/practice/list"><span class="pr-ico">📋</span><div><h3>연습 항목 전체</h3><p class="muted">단어 ' + deck.filter(function (i) { return i.kind === 'word'; }).length + ' · 문장 ' + deck.filter(function (i) { return i.kind !== 'word'; }).length + '</p></div><span class="chev">›</span></a>';
+    });
+  }
+  function mpPicker() {
+    SL.data.lessons().then(function (ls) {
+      var agg = SL.aggregatePatterns(ls, 3);
+      var ps = SL.PATTERNS.filter(function (p) { return p.pairs && p.pairs.length; })
+        .sort(function (a, b) { return ((agg[b.id] || {}).rate || 0) - ((agg[a.id] || {}).rate || 0); });
+      view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/practice">←</a><h1>👂 최소대립쌍 듣기</h1><p class="muted">내 약점 순서예요. 귀로 구분할 수 있어야 입으로도 고쳐져요.</p></header>' +
+        '<section class="card list">' + ps.map(function (p) {
+          var m = SL.state.mp[p.id], a = agg[p.id];
+          return '<a class="lesson-row" href="#/practice/mp/' + p.id + '"><div class="lr-main"><div class="lr-title">' + esc(p.name) + ' <small class="muted">' + esc(p.sym) + '</small></div>' +
+            '<div class="lr-meta">' + esc(p.pairs.slice(0, 3).map(function (x) { return x.join('/'); }).join(' · ')) + '</div>' +
+            '<div class="lr-meta">' + (a ? '내 오류율 ' + pct(a.rate) + ' · ' : '') + (m ? '듣기 정답률 ' + pct(m.c / m.a) + ' (' + m.a + '문제)' : '아직 안 해 봄') + '</div></div><span class="chev">›</span></a>';
+        }).join('') + '</section>';
+    });
+  }
+  function shadowStart() {
+    SL.data.lessons().then(function (ls) {
+      var ids = ls.slice(0, 3).map(function (l) { return l.id; });
+      return Promise.all(ids.map(SL.data.transcript)).then(function (trs) {
+        var pool = [];
+        trs.forEach(function (tr) { tr.lines.forEach(function (ln) { var n = ln.w.length, d = ln.e - ln.s; if (ln.sp === 't' && n >= 5 && n <= 18 && d >= 1.5 && d <= 7) pool.push(Object.assign({ lid: tr.id }, ln)); }); });
+        SL.Practice.shadow(view, SL.shuffle(pool).slice(0, 8), function () { location.hash = '#/practice'; });
+      });
+    });
+  }
+  function itemList(deck) {
+    var f = 'all';
+    function draw() {
+      var items = deck.filter(function (i) {
+        var s = SL.statusOf(i.id);
+        return f === 'all' || (f === 'word' && i.kind === 'word') || (f === 'sentence' && i.kind !== 'word') || f === s;
+      });
+      view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/practice">←</a><h1>📋 연습 항목</h1></header>' +
+        '<div class="filters">' + [['all', '전체'], ['word', '단어'], ['sentence', '문장'], ['new', '새 항목'], ['learning', '연습 중'], ['mastered', '익힘']].map(function (x) {
+          return '<button class="chip-btn' + (f === x[0] ? ' on' : '') + '" data-f="' + x[0] + '">' + x[1] + '</button>';
+        }).join('') + '</div>' +
+        '<section class="card list">' + (items.length ? items.map(function (i, k) {
+          var s = SL.statusOf(i.id), badge = s === 'mastered' ? '<span class="st m">익힘</span>' : s === 'learning' ? '<span class="st l">상자 ' + SL.state.items[i.id].b + '</span>' : '<span class="st n">새</span>';
+          return '<button class="item-row" data-k="' + deck.indexOf(i) + '">' + badge +
+            (i.kind === 'word' ? '<b>' + esc(i.word) + '</b><span class="muted sm">' + esc((i.pats || []).map(SL.patName).join(', ')) + '</span>'
+              : '<span class="ir-s">' + esc(i.better) + '</span>') + '</button>';
+        }).join('') : '<p class="muted pad">항목이 없어요</p>') + '</section>';
+      $$('[data-f]', view).forEach(function (b) { b.onclick = function () { f = b.getAttribute('data-f'); draw(); }; });
+      $$('[data-k]', view).forEach(function (b) { b.onclick = function () { SL.UI.openItem(deck[+b.getAttribute('data-k')]); }; });
+    }
+    draw();
+  }
+
+  /* ---------------- 발음 사전 ---------------- */
+  function sounds() {
+    tab('sounds');
+    SL.data.lessons().then(function (ls) {
+      var agg = SL.aggregatePatterns(ls, 3);
+      var ps = SL.PATTERNS.slice().sort(function (a, b) { return ((agg[b.id] || {}).rate || 0) - ((agg[a.id] || {}).rate || 0); });
+      view.innerHTML = '<header class="page-h"><h1>발음 사전</h1><p class="muted">한국어 화자에게 흔한 영어 발음 패턴 · 내 오류율 높은 순 (최근 3개 수업)</p></header>' +
+        '<section class="card list">' + ps.map(function (p) {
+          var a = agg[p.id];
+          return '<a class="weak-row" href="#/sound/' + p.id + '"><span class="wk-name">' + esc(p.name) + '<small>' + esc(p.sym) + '</small></span>' +
+            (a ? spark(a.perLesson) + '<b class="wk-v">' + pct(a.rate) + '</b>' : '<span class="muted sm">검사 없음</span>') + '</a>';
+        }).join('') + '</section>' +
+        '<p class="muted sm pad">오류율 = 내 말에서 그 소리가 나와야 할 자리 중 한국어식으로 들린 비율. 원어민 낭독으로 검증했을 때 대부분 0~2%예요.</p>';
+    });
+  }
+  function sound(id) {
+    tab('sounds');
+    var p = SL.PAT[id]; if (!p) { location.hash = '#/sounds'; return; }
+    Promise.all([SL.data.lessons(), SL.data.deck()]).then(function (r) {
+      var ls = r[0], deck = r[1], a = SL.aggregatePatterns(ls)[id];
+      var mine = deck.filter(function (i) { return i.kind === 'word' && (i.pats || []).indexOf(id) >= 0; });
+      view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/sounds">←</a><h1>' + esc(p.name) + '</h1><p class="sym">' + esc(p.sym) + '</p></header>' +
+        '<section class="card"><p>' + esc(p.problem) + '</p><h3>👄 이렇게 내요</h3><ul class="how">' + p.how.map(function (h) { return '<li>' + esc(h) + '</li>'; }).join('') + '</ul></section>' +
+        (a ? '<section class="card"><h3>내 오류율 추이</h3>' + lineChart(a.perLesson.map(function (x) { return { x: x[0].slice(5).replace('-', '/'), y: x[1] }; }), { pct: true }) + '</section>' : '') +
+        (p.pairs.length ? '<section class="card"><h3>최소대립쌍 <span class="muted sm">눌러서 비교</span></h3><div class="pairs">' + p.pairs.map(function (x) {
+          return '<div class="pair"><button class="chip-btn" data-w="' + esc(x[0]) + '">▶ ' + esc(x[0]) + '</button><span>vs</span><button class="chip-btn" data-w="' + esc(x[1]) + '">▶ ' + esc(x[1]) + '</button></div>';
+        }).join('') + '</div><a class="btn primary" href="#/practice/mp/' + id + '">👂 듣기 퀴즈 시작</a></section>' : '') +
+        '<section class="card"><h3>내 수업에서 걸린 단어 <span class="muted sm">' + mine.length + '</span></h3>' +
+          (mine.length ? '<div class="flag-list">' + mine.map(function (i) { return '<button class="flag-chip ' + (i.high ? 'high' : 'mid') + '" data-item="' + deck.indexOf(i) + '">' + esc(i.word) + '</button>'; }).join('') + '</div>' : '<p class="muted">아직 없어요 👍</p>') +
+        '</section>' +
+        '<section class="card"><h3>연습 단어</h3><div class="flag-list">' + p.words.map(function (w) { return '<button class="flag-chip" data-pw="' + esc(w) + '">' + esc(w) + '</button>'; }).join('') + '</div></section>';
+      $$('[data-w]', view).forEach(function (b) { b.onclick = function () { SL.Voice.play(b.getAttribute('data-w'), { rotate: true }).then(function (r) { if (r.reason === 'none') SL.toast('원어민 녹음이 없어요'); }); }; });
+      $$('[data-item]', view).forEach(function (b) { b.onclick = function () { SL.UI.openItem(deck[+b.getAttribute('data-item')]); }; });
+      $$('[data-pw]', view).forEach(function (b) {
+        b.onclick = function () { var w = b.getAttribute('data-pw'); SL.UI.openItem({ id: 'p:' + id + ':' + w.toLowerCase(), kind: 'word', word: w, pats: [id], mine: [], teacher: [] }); };
+      });
+    });
+  }
+
+  /* ---------------- 기록·설정 ---------------- */
+  function lineChart(pts, o) {
+    o = o || {};
+    if (!pts.length) return '<p class="muted">데이터 없음</p>';
+    var W = 320, H = 120, L = 34, B = 20, T = 8, R = 8;
+    var ys = pts.map(function (p) { return p.y; }), max = Math.max.apply(null, ys.concat([o.pct ? 0.05 : 1])) * 1.15, min = 0;
+    var x = function (i) { return L + (pts.length === 1 ? (W - L - R) / 2 : i / (pts.length - 1) * (W - L - R)); };
+    var y = function (v) { return T + (1 - (v - min) / (max - min)) * (H - T - B); };
+    var fmt = function (v) { return o.pct ? Math.round(v * 100) + '%' : (Math.round(v * 10) / 10); };
+    var grid = [0, 0.5, 1].map(function (f) { var v = min + (max - min) * f; return '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text x="' + (L - 4) + '" y="' + (y(v) + 3) + '" text-anchor="end">' + fmt(v) + '</text>'; }).join('');
+    var d = pts.map(function (p, i) { return (i ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(p.y).toFixed(1); }).join('');
+    var dots = pts.map(function (p, i) { return '<circle cx="' + x(i) + '" cy="' + y(p.y) + '" r="3"><title>' + p.x + ': ' + fmt(p.y) + '</title></circle>'; }).join('');
+    var labels = pts.map(function (p, i) { return (pts.length <= 8 || i % Math.ceil(pts.length / 8) === 0) ? '<text x="' + x(i) + '" y="' + (H - 5) + '" text-anchor="middle">' + p.x + '</text>' : ''; }).join('');
+    return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img"><g class="grid">' + grid + '</g><path class="ln" d="' + d + '"/><g class="dots">' + dots + '</g><g class="xl">' + labels + '</g></svg>';
+  }
+  function stats() {
+    tab('stats');
+    Promise.all([SL.data.lessons(), SL.data.deck(), SL.Takes.count()]).then(function (r) {
+      var ls = r[0].slice().reverse(), deck = r[1], takes = r[2], s = SL.state;
+      var P = function (f) { return ls.map(function (l) { return { x: l.date.slice(5).replace('-', '/'), y: f(l) }; }); };
+      var mastered = deck.filter(function (i) { return SL.statusOf(i.id) === 'mastered'; }).length;
+      var learning = deck.filter(function (i) { return SL.statusOf(i.id) === 'learning'; }).length;
+      var days = Object.keys(s.days).length;
+      var flagRate = function (l) { return l.me_words ? (l.flags_high + l.flags_mid) / l.me_words * 100 : 0; };
+      view.innerHTML = '<header class="page-h"><h1>기록</h1></header>' +
+        '<section class="card"><div class="tiles">' +
+          '<div class="tile"><b>' + days + '</b><span>연습한 날</span></div><div class="tile"><b>🔥 ' + SL.currentStreak() + '</b><span>연속 (최고 ' + s.streak.best + ')</span></div>' +
+          '<div class="tile"><b>' + mastered + '</b><span>익힌 항목</span></div><div class="tile"><b>' + learning + '</b><span>연습 중</span></div>' +
+          '<div class="tile"><b>' + takes + '</b><span>내 녹음</span></div>' +
+        '</div></section>' +
+        '<section class="card"><h3>발음 표시 / 내 말 100단어</h3>' + lineChart(P(flagRate)) + '<p class="muted sm">낮아질수록 좋아요.</p></section>' +
+        '<section class="card"><h3>내 말 속도 (WPM)</h3>' + lineChart(P(function (l) { return l.me_wpm; })) + '</section>' +
+        '<section class="card"><h3>내가 말한 비율</h3>' + lineChart(P(function (l) { return l.me_ratio; }), { pct: true }) + '</section>' +
+        '<section class="card"><h3>um·uh / 분</h3>' + lineChart(P(function (l) { return l.me_fpm; })) + '</section>' +
+        '<section class="card"><h3>⚙️ 설정</h3>' +
+          '<label class="set-row">하루 새 항목 <select data-set="dailyNew">' + [5, 10, 15, 20].map(function (n) { return '<option' + (n === s.settings.dailyNew ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>' +
+          '<label class="set-row">원어민 발음 우선 지역 <select data-set="region"><option value="ca"' + (s.settings.region === 'ca' ? ' selected' : '') + '>캐나다 → 미국</option><option value="us"' + (s.settings.region === 'us' ? ' selected' : '') + '>미국 → 캐나다</option></select></label>' +
+          '<label class="set-row">효과음 <input type="checkbox" data-set="sfx"' + (s.settings.sfx ? ' checked' : '') + '></label>' +
+          '<label class="set-row">음성인식 채점' + (SL.SR.available() ? '' : ' <small class="muted">(이 브라우저 미지원)</small>') + ' <input type="checkbox" data-set="sr"' + (s.settings.sr ? ' checked' : '') + '></label>' +
+          '<div class="set-btns"><button class="btn" data-export>⬇️ 진도 내보내기</button><button class="btn" data-import>⬆️ 가져오기</button><input type="file" accept="application/json" data-file hidden></div>' +
+          '<p class="muted sm">진도는 이 기기에만 저장돼요. 폰 ↔ Mac은 내보내기/가져오기로 옮기세요. 내 녹음은 옮겨지지 않아요.</p>' +
+          '<p class="muted sm">SpeakLoop v' + SL.CONFIG.APP_VERSION + ' · 원어민 녹음: Wikimedia Commons(Wiktionary, Lingua Libre, CC BY-SA)</p>' +
+        '</section>';
+      $$('[data-set]', view).forEach(function (el) {
+        el.onchange = function () {
+          var k = el.getAttribute('data-set');
+          s.settings[k] = el.type === 'checkbox' ? el.checked : (k === 'dailyNew' ? +el.value : el.value);
+          if (k === 'region') SL.Voice.clear();
+          SL.save(); SL.toast('저장했어요');
+        };
+      });
+      $('[data-export]', view).onclick = function () {
+        var b = new Blob([JSON.stringify(s)], { type: 'application/json' }), a = document.createElement('a');
+        a.href = URL.createObjectURL(b); a.download = 'speakloop-progress-' + SL.today() + '.json'; a.click();
+      };
+      var file = $('[data-file]', view);
+      $('[data-import]', view).onclick = function () { file.click(); };
+      file.onchange = function () {
+        var f = file.files[0]; if (!f) return;
+        f.text().then(function (t) {
+          var o = JSON.parse(t); if (!o || !o.items) throw new Error('형식');
+          if (!confirm('지금 기기의 진도를 파일 내용으로 바꿀까요?')) return;
+          SL.store.set(SL.CONFIG.STORAGE_KEY, o); location.reload();
+        }).catch(function () { SL.toast('진도 파일이 아니에요'); });
+      };
+    });
+  }
+
+  /* ---------------- 라우터 ---------------- */
+  function route() {
+    var h = location.hash.replace(/^#\/?/, '') || 'home', parts = h.split('/');
+    SL.closeSheet();
+    if (parts[0] !== 'lesson') SL.Player.destroy();
+    SL.Clip.stop(); SL.Voice.stop();
+    document.body.classList.toggle('in-lesson', parts[0] === 'lesson');
+    window.scrollTo(0, 0);
+    switch (parts[0]) {
+      case 'lessons': return lessons();
+      case 'lesson': tab('lessons'); return SL.Player.open(view, parts[1], { line: parts[2] != null ? +parts[2] : null, pane: parts[2] != null ? 'script' : null });
+      case 'practice': return practice(parts.slice(1).join('/'));
+      case 'sounds': return sounds();
+      case 'sound': return sound(parts[1]);
+      case 'stats': return stats();
+      default: return home();
+    }
+  }
+  window.addEventListener('hashchange', route);
+  $('#sheet-backdrop').addEventListener('click', SL.closeSheet);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') SL.closeSheet(); });
+  document.addEventListener('pointerdown', function () { SL.Sfx.unlock(); }, { once: true });
+  route();
+
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
+})(window.SL);

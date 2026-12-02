@@ -1,0 +1,264 @@
+{
+ "id": "2026-11-02",
+ "title": "첫 수업 — 자기소개와 여행 이야기",
+ "summary": "첫 수업이라 자기소개를 하고 여행 지문을 소리 내어 읽은 뒤, 좋아하는 여행지와 필리핀 어학연수(STI, 배구, 망이나살, 할로할로) 경험을 이야기했다. 하고 싶은 말은 끝까지 전달했지만 지난 일을 현재형으로 말하는 실수가 많았고, 선생님이 ‘makes my heart race’ 표현을 직접 고쳐 주었다.",
+ "topics": [
+  "자기소개",
+  "여행",
+  "필리핀 연수 경험",
+  "음식"
+ ],
+ "corrections": [
+  {
+   "type": "grammar",
+   "by": "teacher",
+   "l": 109,
+   "ref_l": 108,
+   "said": "Plane makes me heart race.",
+   "better": "The plane makes my heart race.",
+   "why": "heart 앞에는 소유격 my가 와요 (me heart ✗). 비행기 타는 일 자체를 말하면 ‘Flying makes my heart race.’도 자연스러워요."
+  },
+  {
+   "type": "expression",
+   "by": "claude",
+   "l": 17,
+   "ref_l": null,
+   "said": "uh what is last question",
+   "better": "Sorry, what was the last question?",
+   "why": "질문을 놓쳤을 때 쓰는 표현이에요. 이미 지나간 질문이라 was, 그리고 the가 필요해요. ‘Could you say that again?’도 좋아요."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 21,
+   "ref_l": null,
+   "said": "I am student in university.",
+   "better": "I'm a university student.",
+   "why": "셀 수 있는 명사(student) 앞에는 a가 필요해요. ‘university student’로 묶으면 더 짧고 자연스러워요."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 23,
+   "ref_l": null,
+   "said": "My age is 23 years old.",
+   "better": "I'm 23 years old.",
+   "why": "나이는 ‘I'm + 숫자 (years old)’로 말해요. ‘My age is 23.’은 가능하지만 years old와 함께 쓰지 않아요."
+  },
+  {
+   "type": "vocab",
+   "by": "claude",
+   "l": 31,
+   "ref_l": null,
+   "said": "I want to speak English with foreigner people.",
+   "better": "I want to speak English with people from other countries.",
+   "why": "foreigner는 명사라 people 앞에 못 와요. 게다가 ‘외부인’ 느낌이 있어 캐나다에선 people from other countries / international friends가 자연스러워요."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 34,
+   "ref_l": null,
+   "said": "So I want to speak English more good.",
+   "better": "So I want to speak English better.",
+   "why": "good/well의 비교급은 better예요 (more good ✗)."
+  },
+  {
+   "type": "expression",
+   "by": "claude",
+   "l": 37,
+   "ref_l": null,
+   "said": "Teachers speak fast so I can't speak slow.",
+   "better": "Teachers speak fast, so it's hard for me to follow.",
+   "why": "‘말을 못 따라가겠다’는 follow / keep up을 써요. 연수 첫날 바로 쓸 수 있는 문장이에요: Could you speak a little slower?"
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 91,
+   "ref_l": null,
+   "said": "I prefer take a plane because when I take plane my heart is… I like plane.",
+   "better": "I prefer flying. Taking a plane makes my heart race.",
+   "why": "prefer 뒤에는 -ing나 to 동사원형이 와요 (prefer taking / prefer to take). ‘비행기 타기’는 flying 한 단어로 충분해요."
+  },
+  {
+   "type": "vocab",
+   "by": "claude",
+   "l": 152,
+   "ref_l": null,
+   "said": "I have very good memory.",
+   "better": "I have really good memories of it.",
+   "why": "‘추억’은 memories(복수)예요. good memory(단수)는 ‘기억력이 좋다’는 뜻이 돼요."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 174,
+   "ref_l": null,
+   "said": "It's a really good experience because I didn't experience living in another country for 6 weeks.",
+   "better": "It was a really good experience because I'd never lived in another country for six weeks before.",
+   "why": "지난 경험이라 was, ‘그전엔 한 번도 ~한 적 없었다’는 had never ~ before (I'd never)로 말해요."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 178,
+   "ref_l": null,
+   "said": "Every morning, I go to the park and learning.",
+   "better": "Every morning, I went to the park and studied.",
+   "why": "필리핀에서 지낸 지난 일이니 과거형(went, studied)이고, and 앞뒤 동사 모양을 맞춰요."
+  },
+  {
+   "type": "vocab",
+   "by": "claude",
+   "l": 218,
+   "ref_l": null,
+   "said": "Some restaurant is a little ambiguous.",
+   "better": "Some places are just okay.",
+   "why": "ambiguous는 ‘뜻이 애매모호한’이라 맛에는 안 써요. 맛이 그저 그렇다면 so-so / just okay / not that good."
+  },
+  {
+   "type": "expression",
+   "by": "claude",
+   "l": 222,
+   "ref_l": null,
+   "said": "It's store by store.",
+   "better": "It depends on the store.",
+   "why": "‘가게마다 달라요’는 It depends on the store. / It varies from store to store. 가 자연스러워요."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 249,
+   "ref_l": null,
+   "said": "That food can eat in my country so I want to try local food.",
+   "better": "I can eat that food in my country, so I want to try local food.",
+   "why": "‘That food can eat’은 음식이 먹는다는 뜻이 돼요. 먹는 사람(I)을 주어로 써요."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 253,
+   "ref_l": null,
+   "said": "Yes, I have experienced traveled alone.",
+   "better": "Yes, I've traveled alone before.",
+   "why": "‘~해 본 적 있다’는 have + 과거분사 하나면 돼요 (have experienced traveled ✗)."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 256,
+   "ref_l": 257,
+   "said": "I applied alone but that program is a school program so I go with 20 people",
+   "better": "I applied alone, but it was a school program, so I went with 20 other students.",
+   "why": "지난 일이라 was / went. 선생님도 ‘with other students’로 바꿔서 다시 말해 줬어요."
+  }
+ ],
+ "pronunciation": [
+  {
+   "word": "valley",
+   "p": "V_B",
+   "by": "teacher",
+   "l": 236,
+   "note": "valley라고 했는데 선생님도 기계도 ‘Bali’로 들었어요. v가 b로 나간 경우예요 — 윗니를 아랫입술에 대고 ‘vvv’."
+  },
+  {
+   "word": "played",
+   "p": "R_L",
+   "by": "asr",
+   "l": 160,
+   "note": "‘I prayed’로 전사됨 — played의 l이 r처럼 들렸을 가능성. 바로 다음에 다시 말해서 전달됐어요."
+  },
+  {
+   "word": "traveling",
+   "p": "V_B",
+   "by": "teacher",
+   "l": 56,
+   "note": "선생님이 발음을 들려주려고 지문을 다시 읽어 줬어요. travel의 v가 b로, a(æ)가 ‘에’로 들렸어요."
+  },
+  {
+   "word": "heart",
+   "p": "ER",
+   "by": "model",
+   "l": 106,
+   "note": "heart의 r 받침(ɑːr)이 약해 ‘핫’에 가깝게 들려요. 이 수업에서 7번 걸렸어요."
+  },
+  {
+   "word": "really",
+   "p": "R_L",
+   "by": "model",
+   "l": 177,
+   "note": "really의 첫 r이 l처럼 들려요. 입술을 ‘우’처럼 내밀고 시작하세요."
+  },
+  {
+   "word": "the",
+   "p": "DH",
+   "by": "model",
+   "l": 73,
+   "note": "the·that의 th가 d로 나가요(‘더’). 혀끝을 이 사이에 살짝 대고 목을 울려요."
+  }
+ ],
+ "expressions": [
+  {
+   "en": "It makes my heart race.",
+   "ko": "가슴을 두근거리게 해요",
+   "l": 108
+  },
+  {
+   "en": "I'm going to speak slower now.",
+   "ko": "이제 더 천천히 말할게요",
+   "l": 39
+  },
+  {
+   "en": "a free-talking class",
+   "ko": "자유 대화 수업",
+   "l": 36
+  },
+  {
+   "en": "It's very far from the city.",
+   "ko": "도시에서 아주 멀어요",
+   "l": 125
+  },
+  {
+   "en": "You are a very friendly person.",
+   "ko": "정말 친근한 사람이네요",
+   "l": 157
+  },
+  {
+   "en": "Have you ever tried ~?",
+   "ko": "~ 먹어 본(해 본) 적 있어요?",
+   "l": 182
+  },
+  {
+   "en": "You're always welcome here.",
+   "ko": "언제든 환영이에요",
+   "l": 227
+  },
+  {
+   "en": "Moving on to our next question.",
+   "ko": "다음 질문으로 넘어갈게요",
+   "l": 244
+  },
+  {
+   "en": "That's understandable.",
+   "ko": "그럴 만하네요 / 이해돼요",
+   "l": 258
+  }
+ ],
+ "strengths": [
+  "지문을 끝까지 소리 내어 읽었고, 선생님이 고쳐 준 ‘makes my heart race’를 여러 번 따라 말했어요.",
+  "모르는 건 바로 되물었어요 (Where? What city? / You mean food in Philippines?).",
+  "‘How about you?’로 질문을 돌려 대화를 이어 갔어요."
+ ],
+ "next_focus": [
+  "지난 일은 과거형으로: go → went, study → studied, play → played",
+  "관사·소유격 챙기기: a university student, my heart",
+  "r/l 구분 (really, place, played) — 최소대립쌍 듣기부터"
+ ],
+ "ask_teacher": [
+  "Could you listen to how I say 'really' and 'played'? I think my R and L sound the same. (really·played의 r/l 확인)",
+  "When I say 'heart', can you hear the R sound? (heart의 r 받침 확인)",
+  "If I miss a question, is 'Sorry, could you say that again?' natural? (질문을 놓쳤을 때 쓰는 표현)",
+  "Is 'It depends on the store' natural when the taste is different at each store? (가게마다 다르다)"
+ ]
+}

@@ -1,0 +1,71 @@
+"""Mac에서 웹앱 미리 보기: uv run pipeline/serve.py [포트]  → http://localhost:8000
+
+python -m http.server 와 달리 Range 요청을 지원해서 수업 음성의 구간 재생·탐색이 된다.
+"""
+from __future__ import annotations
+
+import os
+import re
+import sys
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+DOCS = Path(__file__).resolve().parent.parent / "docs"
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Accept-Ranges", "bytes")
+        super().end_headers()
+
+    def log_message(self, fmt, *args):  # 조용히
+        pass
+
+    def send_head(self):
+        rng = self.headers.get("Range")
+        path = self.translate_path(self.path)
+        if not rng or not os.path.isfile(path):
+            return super().send_head()
+        m = re.match(r"bytes=(\d*)-(\d*)", rng)
+        size = os.path.getsize(path)
+        start = int(m.group(1)) if m and m.group(1) else 0
+        end = int(m.group(2)) if m and m.group(2) else size - 1
+        if start >= size:
+            self.send_error(416)
+            return None
+        end = min(end, size - 1)
+        f = open(path, "rb")
+        f.seek(start)
+        self.send_response(206)
+        self.send_header("Content-Type", self.guess_type(path))
+        self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.send_header("Content-Length", str(end - start + 1))
+        self.end_headers()
+        self._remaining = end - start + 1
+        return f
+
+    def copyfile(self, source, outputfile):
+        rem = getattr(self, "_remaining", None)
+        if rem is None:
+            return super().copyfile(source, outputfile)
+        try:
+            while rem > 0:
+                buf = source.read(min(65536, rem))
+                if not buf:
+                    break
+                outputfile.write(buf)
+                rem -= len(buf)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        finally:
+            self._remaining = None
+
+
+if __name__ == "__main__":
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
+    ThreadingHTTPServer.daemon_threads = True
+    srv = ThreadingHTTPServer(("0.0.0.0", port), partial(Handler, directory=str(DOCS)))
+    print(f"SpeakLoop: http://localhost:{port}  (끝내려면 Ctrl+C)")
+    srv.serve_forever()

@@ -1,0 +1,194 @@
+/* =========================================================
+   SpeakLoop — core.js
+   공통: 설정, 저장소, 날짜, DOM 유틸, 진도(SRS), 효과음, 데이터 불러오기
+   (sticktalk 의 store · Leitner SRS · 효과음 구조를 가져와 다듬음)
+   ========================================================= */
+window.SL = window.SL || {};
+(function (SL) {
+  'use strict';
+
+  var CONFIG = SL.CONFIG = {
+    APP_VERSION: '1.0.0',
+    PROGRAM_START: '2027-01-04',     // UVic 수업 시작일 (D-day)
+    PROGRAM_NAME: 'UVic 수업 시작',
+    INTERVALS: [1, 3, 7, 14, 30],    // Leitner 상자 1~5 복습 간격(일)
+    MASTERED_BOX: 4,
+    STORAGE_KEY: 'speakloop.state.v1',
+    AUDIO_KEY: 'speakloop.audio.v1',
+    AUDIO_CACHE: 'speakloop-audio-v1'
+  };
+
+  /* ---------- 저장소 (localStorage 실패 시 메모리) ---------- */
+  var store = SL.store = (function () {
+    var ok = false, mem = {};
+    try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); ok = true; } catch (e) { ok = false; }
+    return {
+      ok: function () { return ok; },
+      get: function (k) { try { var r = ok ? localStorage.getItem(k) : mem[k]; return r == null ? null : JSON.parse(r); } catch (e) { return null; } },
+      set: function (k, v) { var s = JSON.stringify(v); mem[k] = s; if (ok) try { localStorage.setItem(k, s); } catch (e) { /* 용량 초과 등 */ } },
+      remove: function (k) { delete mem[k]; if (ok) try { localStorage.removeItem(k); } catch (e) { /* 무시 */ } }
+    };
+  })();
+
+  /* ---------- 날짜 ---------- */
+  function dayStr(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function parseDay(s) { var p = s.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+  SL.today = function () { return dayStr(new Date()); };
+  SL.addDays = function (s, n) { var d = parseDay(s); d.setDate(d.getDate() + n); return dayStr(d); };
+  SL.diffDays = function (a, b) { return Math.round((parseDay(b) - parseDay(a)) / 86400000); };
+  SL.fmtDate = function (s) { var d = parseDay(s); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + '일월화수목금토'[d.getDay()] + ')'; };
+  SL.fmtTime = function (sec) { sec = Math.max(0, sec || 0); var m = Math.floor(sec / 60), s = Math.floor(sec % 60); return m + ':' + String(s).padStart(2, '0'); };
+
+  /* ---------- DOM ---------- */
+  SL.$ = function (sel, root) { return (root || document).querySelector(sel); };
+  SL.$$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+  SL.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  SL.shuffle = function (a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
+  SL.cleanWord = function (w) { return String(w || '').replace(/[’‘]/g, "'").toLowerCase().replace(/[^a-z']/g, '').replace(/^'+|'+$/g, ''); };
+
+  var toastTimer = null;
+  SL.toast = function (msg, ms) {
+    var t = SL.$('#toast'); if (!t) return;
+    t.textContent = msg; t.hidden = false;
+    t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, ms || 2200);
+  };
+  var sheetClose = null;
+  SL.openSheet = function (html, onBind, onClose) {
+    var sh = SL.$('#sheet'), bd = SL.$('#sheet-backdrop');
+    if (sheetClose) { var f = sheetClose; sheetClose = null; f(); }
+    sh.innerHTML = '<div class="grab"></div><button class="sheet-x" aria-label="닫기">✕</button>' + html;
+    sh.hidden = false; bd.hidden = false; sh.scrollTop = 0;
+    SL.$('.sheet-x', sh).onclick = SL.closeSheet;
+    sheetClose = onClose || null;
+    if (onBind) onBind(sh);
+  };
+  SL.closeSheet = function () {
+    SL.$('#sheet').hidden = true; SL.$('#sheet-backdrop').hidden = true;
+    if (SL.Clip) SL.Clip.stop();
+    if (SL.Voice) SL.Voice.stop();
+    if (sheetClose) { var f = sheetClose; sheetClose = null; f(); }
+  };
+
+  /* ---------- 진도 상태 ----------
+     state.items[id] = { b: 상자, d: 다음 복습일, n: 처음 날, s: 횟수, c: 좋음, w: 다시, l: 마지막 날 }
+     state.days[날짜] = { n: 새 항목, r: 복습, a: 연습 횟수, rec: 녹음 수, mp: 최소대립쌍 문제 수 }
+     state.mp[패턴] = { a: 문제 수, c: 정답 수 }
+  */
+  function defaultState() {
+    return { v: 1, items: {}, days: {}, mp: {}, streak: { cur: 0, best: 0, last: null }, hidden: {},
+      settings: { dailyNew: 10, sfx: true, sr: true, region: 'ca' } };
+  }
+  function loadState() {
+    var base = defaultState(), s = store.get(CONFIG.STORAGE_KEY);
+    if (!s || typeof s !== 'object') return base;
+    var out = Object.assign(base, s);
+    out.settings = Object.assign(defaultState().settings, s.settings || {});
+    ['items', 'days', 'mp', 'hidden'].forEach(function (k) { if (!out[k] || typeof out[k] !== 'object') out[k] = {}; });
+    return out;
+  }
+  var state = SL.state = loadState();
+  SL.save = function () { store.set(CONFIG.STORAGE_KEY, state); };
+  SL.dayRec = function (day) { return state.days[day] || (state.days[day] = { n: 0, r: 0, a: 0, rec: 0, mp: 0 }); };
+
+  function touchStreak() {
+    var t = SL.today(), st = state.streak;
+    if (st.last === t) return;
+    st.cur = (st.last && SL.diffDays(st.last, t) === 1) ? st.cur + 1 : 1;
+    st.best = Math.max(st.best, st.cur); st.last = t;
+  }
+  SL.currentStreak = function () {
+    var st = state.streak; if (!st.last) return 0;
+    return SL.diffDays(st.last, SL.today()) <= 1 ? st.cur : 0;
+  };
+
+  /* grade: 2 = 좋음(다음 상자), 1 = 애매(같은 상자, 내일 다시), 0 = 다시(상자 1) */
+  SL.grade = function (id, grade) {
+    var t = SL.today(), d = SL.dayRec(t);
+    touchStreak(); d.a++;
+    var rec = state.items[id], ev = { introduced: false, mastered: false };
+    if (!rec) {
+      rec = state.items[id] = { b: 1, d: SL.addDays(t, grade === 2 ? CONFIG.INTERVALS[0] : 1), n: t, s: 0, c: 0, w: 0 };
+      d.n++; ev.introduced = true;
+      if (grade === 2) { rec.b = 2; rec.d = SL.addDays(t, CONFIG.INTERVALS[1]); }
+    } else {
+      var due = rec.d <= t;
+      if (due && rec.rd !== t) { d.r++; rec.rd = t; }
+      if (grade === 2 && due) rec.b = Math.min(rec.b + 1, CONFIG.INTERVALS.length);
+      else if (grade === 0) rec.b = 1;
+      rec.d = SL.addDays(t, grade === 1 ? 1 : CONFIG.INTERVALS[rec.b - 1]);
+    }
+    rec.s++; if (grade === 2) rec.c++; if (grade === 0) rec.w++;
+    rec.l = t;
+    if (rec.b >= CONFIG.MASTERED_BOX && !rec.m) { rec.m = t; ev.mastered = true; }
+    SL.save();
+    return ev;
+  };
+  SL.statusOf = function (id) {
+    var r = state.items[id];
+    if (!r) return 'new';
+    if (r.b >= CONFIG.MASTERED_BOX) return 'mastered';
+    return 'learning';
+  };
+
+  /* ---------- 효과음 (Web Audio 합성, 파일 없음) ---------- */
+  SL.Sfx = (function () {
+    var ctx = null, master = null;
+    function ensure() {
+      if (ctx) { if (ctx.state === 'suspended' && ctx.resume) ctx.resume().catch(function () {}); return ctx; }
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+      try { ctx = new AC(); } catch (e) { return null; }
+      master = ctx.createGain(); master.gain.value = 0.55; master.connect(ctx.destination); return ctx;
+    }
+    function midi(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+    function tone(f, t0, dur, gain, type) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type || 'sine'; o.frequency.setValueAtTime(f, t0);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(gain, t0 + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 0.05);
+    }
+    function ready() { return state.settings.sfx && ensure() && ctx.state !== 'closed'; }
+    return {
+      unlock: function () { ensure(); },
+      good: function () { if (!ready()) return; var t = ctx.currentTime + 0.01; [84, 88, 91].forEach(function (m, i) { tone(midi(m), t + i * 0.055, 0.26, 0.15); }); },
+      bad: function () { if (!ready()) return; tone(midi(55), ctx.currentTime + 0.01, 0.18, 0.2, 'triangle'); },
+      done: function () { if (!ready()) return; var t = ctx.currentTime + 0.01; [72, 76, 79, 84].forEach(function (m, i) { tone(midi(m), t + i * 0.1, 0.25, 0.12, 'triangle'); }); [72, 76, 79, 84].forEach(function (m) { tone(midi(m), t + 0.45, 0.9, 0.06, 'triangle'); }); },
+      start: function () { if (!ready()) return; tone(midi(88), ctx.currentTime + 0.01, 0.12, 0.1); },
+      stop: function () { if (!ready()) return; tone(midi(81), ctx.currentTime + 0.01, 0.12, 0.1); }
+    };
+  })();
+
+  /* ---------- 데이터 ---------- */
+  var cache = {};
+  function getJSON(url) {
+    if (!cache[url]) cache[url] = fetch(url, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .catch(function (e) { delete cache[url]; throw e; });
+    return cache[url];
+  }
+  SL.data = {
+    lessons: function () { return getJSON('data/lessons.json').catch(function () { return []; }); },
+    deck: function () { return getJSON('data/deck.json').then(function (d) { return d.items || []; }).catch(function () { return []; }); },
+    transcript: function (id) { return getJSON('data/lessons/' + id + '/transcript.json'); },
+    pron: function (id) { return getJSON('data/lessons/' + id + '/pron.json').catch(function () { return null; }); },
+    analysis: function (id) { return getJSON('data/lessons/' + id + '/analysis.json').catch(function () { return null; }); }
+  };
+  SL.PATTERNS = window.PATTERNS || [];
+  SL.PAT = {}; SL.PATTERNS.forEach(function (p) { SL.PAT[p.id] = p; });
+  SL.patName = function (id) { return (SL.PAT[id] && SL.PAT[id].name) || id; };
+
+  /* 여러 수업의 패턴 집계: { pat: { n, err, rate, perLesson: [[date, rate], ...] } } */
+  SL.aggregatePatterns = function (lessons, lastN) {
+    var ls = lessons.filter(function (l) { return (l.warn || []).indexOf('me_quiet') < 0; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var recent = lastN ? ls.slice(-lastN) : ls, out = {};
+    ls.forEach(function (l) {
+      Object.keys(l.pats || {}).forEach(function (k) {
+        var o = out[k] || (out[k] = { n: 0, err: 0, rate: 0, perLesson: [] });
+        var v = l.pats[k];
+        o.perLesson.push([l.date, v[0] ? v[1] / v[0] : 0, v[0]]);
+        if (recent.indexOf(l) >= 0) { o.n += v[0]; o.err += v[1]; }
+      });
+    });
+    Object.keys(out).forEach(function (k) { out[k].rate = out[k].n ? out[k].err / out[k].n : 0; });
+    return out;
+  };
+})(window.SL);

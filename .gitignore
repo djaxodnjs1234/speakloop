@@ -1,0 +1,14 @@
+# 원본 녹음·중간 파일 (용량 큼)
+recordings/
+work/
+# 내 목소리 임베딩 등 개인 프로필
+pipeline/profile/
+# 파이썬
+.venv/
+__pycache__/
+*.pyc
+# 비밀값
+.env
+# macOS
+.DS_Store
+models/
