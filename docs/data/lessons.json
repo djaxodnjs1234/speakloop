@@ -66,63 +66,6 @@
     9
    ]
   },
-  "prio": {
-   "V_B": {
-    "hi": 16,
-    "fn": 1,
-    "heard": 0
-   },
-   "O_OU": {
-    "hi": 7,
-    "fn": 0,
-    "heard": 0
-   },
-   "R_L": {
-    "hi": 25,
-    "fn": 0,
-    "heard": 1
-   },
-   "I_IH": {
-    "hi": 4,
-    "fn": 0,
-    "heard": 0
-   },
-   "DH": {
-    "hi": 2,
-    "fn": 22,
-    "heard": 0
-   },
-   "TH": {
-    "hi": 5,
-    "fn": 0,
-    "heard": 0
-   },
-   "EPEN": {
-    "hi": 2,
-    "fn": 0,
-    "heard": 0
-   },
-   "ER": {
-    "hi": 9,
-    "fn": 0,
-    "heard": 1
-   },
-   "AE_E": {
-    "hi": 6,
-    "fn": 0,
-    "heard": 0
-   },
-   "F_P": {
-    "hi": 6,
-    "fn": 0,
-    "heard": 0
-   },
-   "U_UH": {
-    "hi": 1,
-    "fn": 0,
-    "heard": 0
-   }
-  },
   "corrections": 15,
   "analyzed": true,
   "warn": []
@@ -194,53 +137,6 @@
     11
    ]
   },
-  "prio": {
-   "AE_E": {
-    "hi": 5,
-    "fn": 0,
-    "heard": 0
-   },
-   "EPEN": {
-    "hi": 2,
-    "fn": 0,
-    "heard": 0
-   },
-   "TH": {
-    "hi": 4,
-    "fn": 0,
-    "heard": 0
-   },
-   "R_L": {
-    "hi": 8,
-    "fn": 0,
-    "heard": 0
-   },
-   "V_B": {
-    "hi": 2,
-    "fn": 0,
-    "heard": 0
-   },
-   "ER": {
-    "hi": 5,
-    "fn": 0,
-    "heard": 0
-   },
-   "DH": {
-    "hi": 1,
-    "fn": 2,
-    "heard": 0
-   },
-   "F_P": {
-    "hi": 0,
-    "fn": 1,
-    "heard": 0
-   },
-   "O_OU": {
-    "hi": 2,
-    "fn": 0,
-    "heard": 0
-   }
-  },
   "corrections": 12,
   "analyzed": true,
   "warn": [
@@ -309,33 +205,6 @@
     25,
     0
    ]
-  },
-  "prio": {
-   "U_UH": {
-    "hi": 1,
-    "fn": 0,
-    "heard": 0
-   },
-   "TH": {
-    "hi": 2,
-    "fn": 0,
-    "heard": 0
-   },
-   "V_B": {
-    "hi": 3,
-    "fn": 0,
-    "heard": 0
-   },
-   "ER": {
-    "hi": 1,
-    "fn": 0,
-    "heard": 0
-   },
-   "R_L": {
-    "hi": 1,
-    "fn": 0,
-    "heard": 0
-   }
   },
   "corrections": 5,
   "analyzed": true,
@@ -410,63 +279,6 @@
     8
    ]
   },
-  "prio": {
-   "V_B": {
-    "hi": 8,
-    "fn": 0,
-    "heard": 0
-   },
-   "AE_E": {
-    "hi": 7,
-    "fn": 0,
-    "heard": 0
-   },
-   "DH": {
-    "hi": 2,
-    "fn": 21,
-    "heard": 0
-   },
-   "R_L": {
-    "hi": 38,
-    "fn": 1,
-    "heard": 1
-   },
-   "O_OU": {
-    "hi": 7,
-    "fn": 0,
-    "heard": 0
-   },
-   "TH": {
-    "hi": 12,
-    "fn": 0,
-    "heard": 0
-   },
-   "ER": {
-    "hi": 19,
-    "fn": 0,
-    "heard": 0
-   },
-   "F_P": {
-    "hi": 5,
-    "fn": 0,
-    "heard": 0
-   },
-   "I_IH": {
-    "hi": 2,
-    "fn": 0,
-    "heard": 0
-   },
-   "EPEN": {
-    "hi": 3,
-    "fn": 0,
-    "heard": 0
-   },
-   "Z_J": {
-    "hi": 2,
-    "fn": 0,
-    "heard": 0
-   }
-  },
   "corrections": 16,
   "analyzed": true,
   "warn": []
@@ -537,58 +349,6 @@
     118,
     8
    ]
-  },
-  "prio": {
-   "I_IH": {
-    "hi": 5,
-    "fn": 0,
-    "heard": 0
-   },
-   "AE_E": {
-    "hi": 16,
-    "fn": 0,
-    "heard": 0
-   },
-   "R_L": {
-    "hi": 18,
-    "fn": 0,
-    "heard": 0
-   },
-   "DH": {
-    "hi": 1,
-    "fn": 13,
-    "heard": 0
-   },
-   "EPEN": {
-    "hi": 2,
-    "fn": 0,
-    "heard": 0
-   },
-   "TH": {
-    "hi": 6,
-    "fn": 0,
-    "heard": 0
-   },
-   "O_OU": {
-    "hi": 11,
-    "fn": 0,
-    "heard": 0
-   },
-   "Z_J": {
-    "hi": 1,
-    "fn": 0,
-    "heard": 0
-   },
-   "V_B": {
-    "hi": 3,
-    "fn": 1,
-    "heard": 0
-   },
-   "F_P": {
-    "hi": 4,
-    "fn": 0,
-    "heard": 0
-   }
   },
   "corrections": 14,
   "analyzed": true,
@@ -661,68 +421,6 @@
     5
    ]
   },
-  "prio": {
-   "R_L": {
-    "hi": 24,
-    "fn": 1,
-    "heard": 0
-   },
-   "V_B": {
-    "hi": 11,
-    "fn": 0,
-    "heard": 0
-   },
-   "DH": {
-    "hi": 1,
-    "fn": 15,
-    "heard": 0
-   },
-   "ER": {
-    "hi": 3,
-    "fn": 0,
-    "heard": 0
-   },
-   "AE_E": {
-    "hi": 3,
-    "fn": 0,
-    "heard": 0
-   },
-   "I_IH": {
-    "hi": 4,
-    "fn": 0,
-    "heard": 0
-   },
-   "F_P": {
-    "hi": 3,
-    "fn": 0,
-    "heard": 0
-   },
-   "EPEN": {
-    "hi": 3,
-    "fn": 0,
-    "heard": 0
-   },
-   "Z_J": {
-    "hi": 2,
-    "fn": 0,
-    "heard": 0
-   },
-   "U_UH": {
-    "hi": 1,
-    "fn": 0,
-    "heard": 0
-   },
-   "TH": {
-    "hi": 4,
-    "fn": 0,
-    "heard": 0
-   },
-   "O_OU": {
-    "hi": 1,
-    "fn": 0,
-    "heard": 0
-   }
-  },
   "corrections": 16,
   "analyzed": true,
   "warn": []
@@ -793,68 +491,6 @@
     157,
     6
    ]
-  },
-  "prio": {
-   "R_L": {
-    "hi": 29,
-    "fn": 2,
-    "heard": 1
-   },
-   "EPEN": {
-    "hi": 3,
-    "fn": 0,
-    "heard": 0
-   },
-   "ER": {
-    "hi": 5,
-    "fn": 0,
-    "heard": 0
-   },
-   "DH": {
-    "hi": 2,
-    "fn": 9,
-    "heard": 0
-   },
-   "AE_E": {
-    "hi": 5,
-    "fn": 0,
-    "heard": 0
-   },
-   "V_B": {
-    "hi": 5,
-    "fn": 0,
-    "heard": 2
-   },
-   "TH": {
-    "hi": 3,
-    "fn": 0,
-    "heard": 0
-   },
-   "Z_J": {
-    "hi": 1,
-    "fn": 0,
-    "heard": 0
-   },
-   "I_IH": {
-    "hi": 4,
-    "fn": 0,
-    "heard": 0
-   },
-   "O_OU": {
-    "hi": 5,
-    "fn": 0,
-    "heard": 0
-   },
-   "F_P": {
-    "hi": 7,
-    "fn": 0,
-    "heard": 0
-   },
-   "U_UH": {
-    "hi": 1,
-    "fn": 0,
-    "heard": 0
-   }
   },
   "corrections": 16,
   "analyzed": true,
