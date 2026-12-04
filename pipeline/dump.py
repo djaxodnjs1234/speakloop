@@ -10,9 +10,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import LESSONS, clean_word, read_json  # noqa: E402
-import index  # noqa: E402
-import patterns  # noqa: E402
+from common import LESSONS, read_json  # noqa: E402
 
 WARN_TEXT = {
     "me_quiet": "내 마이크 소리가 거의 녹음되지 않음 → 듣기용 수업. 교정은 녹음된 부분에서만 몇 개, 선생님 표현·섀도잉 위주",
@@ -47,24 +45,11 @@ def render(lid: str, pron_only: bool = False) -> str:
                 text = ln["text"]
             m, s = divmod(int(ln["s"]), 60)
             print(f"{ln['i']:4d} {'ME' if ln['sp'] == 'me' else 'T '} {m:02d}:{s:02d} {text}")
-    # 자주 틀린 순: 확정 횟수(짧은 기능어 제외) — index.priority() · 앱의 '내 발음 약점'과 같은 기준
-    prio = index.priority(pr)
-    print("\n# 발음 패턴 — 자주 틀린 순 (확정 = 발음 모델이 확실하다고 본 것. the·that·of 같은 짧은 기능어는 "
-          "빠른 말에서 원어민도 약하게 내므로 순위에서 뺌. 원어민 낭독 오탐 ≈0~2%, ER 만 약 6%)")
-    rows = []
-    for k, v in pr.get("patterns", {}).items():
-        if not (v["high"] + v["mid"]):
-            continue
-        q = prio.get(k, {"hi": 0, "fn": 0})
-        ws: dict[str, int] = {}
-        for f in pr.get("flags", []):
-            if f["p"] == k and clean_word(f.get("w", "")) not in patterns.FUNCTION_WORDS:
-                ws[clean_word(f["w"])] = ws.get(clean_word(f["w"]), 0) + 1
-        top = ", ".join(f"{w}×{c}" for w, c in sorted(ws.items(), key=lambda x: -x[1])[:8])
-        rows.append((q["hi"], v["rate"], k, f"- {k}: 확정 {q['hi']}" + (f" (+짧은 단어 {q['fn']}개 제외)" if q["fn"] else "") +
-                     f" · 후보 {v['mid']} / 검사 {v['n']} (오류율 {v['rate']:.0%}) — {top or '(짧은 단어뿐)'}"))
-    for *_, line in sorted(rows, key=lambda r: (-r[0], -r[1])):
-        print(line)
+    print("\n# 발음 패턴 (오류/검사 위치, 원어민 오탐 ≈0~2%)")
+    for k, v in sorted(pr.get("patterns", {}).items(), key=lambda kv: -kv[1]["rate"]):
+        if v["high"] + v["mid"]:
+            ws = ", ".join(f"{w}×{c}" for w, c in v["words"][:8])
+            print(f"- {k}: {v['rate']:.0%} ({v['high']} 확정 + {v['mid']} 후보 / {v['n']}) — {ws}")
     return "\n".join(out)
 
 

@@ -21,7 +21,8 @@
 - **리포트 AI** (`pipeline/report.py`): 고른 엔진(`claude -p` / `codex exec`)에 `report_prompt.md` 규칙 + `dump.render()`를 stdin으로 주고 JSON을 받아 `validate.check()` → 틀리면 2번 다시 묻는다. 빈 임시 폴더에서 실행.
   - 엔진을 더하거나 바꾸면 `settings.ENGINE_IDS`, 사이트의 `about()`·`install()`(#/about, #/install), 시작하기 화면 문구, README 표를 함께 고친다.
 - **발음 약점 순위** = 최근 3개 수업의 확정 오류 횟수(the·that·of 같은 `patterns.FUNCTION_WORDS` 제외) + 실제로 못 알아들은 횟수(리포트의 teacher·asr 발음 항목) × 5.
-  - 계산은 `pipeline/index.py`의 `priority()`(lessons.json `prio`)와 `docs/js/core.js`의 `SL.aggregatePatterns`·`SL.byPriority`에 있고, `dump.py`의 패턴 요약도 같은 순서다. 셋을 같이 고친다.
+  - 계산은 `pipeline/index.py`의 `priority()`(lessons.json `prio`)와 `docs/js/core.js`의 `SL.aggregatePatterns`·`SL.byPriority`에 있다. 둘을 같이 고친다.
+  - 앱 화면 순위만 이 기준이다. 리포트 프롬프트(`report_prompt.md`·`dump.py` 패턴 요약)는 사용자 결정으로 오류율 순 그대로 둔다(2026-12-04).
 - 발음 패턴 id는 두 곳에 있고 서로 같아야 한다.
   - `pipeline/patterns.py`: 판정 규칙과 패턴별 기준값 `THRESH`
   - `docs/data/patterns.js`: 화면용 설명
