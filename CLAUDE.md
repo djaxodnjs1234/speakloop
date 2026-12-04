@@ -23,5 +23,6 @@
 - 발음 판정 기준값을 바꾸면 `uv run pipeline/calibrate.py`로 원어민 오탐률을 확인한다. 목표는 후보 ≲2%, 확정 ≈0%.
 - 웹 파일을 바꾸고 배포할 때는 `docs/sw.js`의 `VERSION`을 올린다.
 - 원어민 음성은 사람 녹음만 쓰고 TTS는 쓰지 않는다(사용자 선호, sticktalk와 같음).
+- 사용하는 모델을 바꾸면 사이트의 '사용한 모델' 페이지(`docs/app.js`의 `about()`, `#/about`), README 표, `pipeline/studio.py`의 `REPORT_MODEL`·단계 이름을 함께 고친다.
 - 원본 녹음(`recordings/`), `work/`, `models/`, `pipeline/profile/`은 커밋하지 않는다.
 - 미리 보기는 `uv run pipeline/serve.py`로 한다(Range 지원). `python -m http.server`로는 음성 구간 재생이 깨진다.

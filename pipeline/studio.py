@@ -37,8 +37,9 @@ AUDIO_EXT = {".mp3", ".m4a", ".wav", ".aac", ".ogg", ".opus", ".flac", ".webm", 
 MAX_UPLOAD = 600 * 1024 * 1024
 CLAUDE_TIMEOUT = 25 * 60
 
-STEPS = [("process", "받아 적기 · 화자 구분 · 발음 분석"), ("speaker", "나 / 선생님 확인"),
-         ("report", "교정 리포트 쓰기 (Claude Code)"), ("deploy", "사이트에 올리기")]
+REPORT_MODEL = "claude-opus-5-5"  # 사이트의 '사용한 모델'(#/about)에 적은 모델과 같게 둔다
+STEPS = [("process", "받아 적기(Whisper) · 화자 구분 · 발음 분석(wav2vec2)"), ("speaker", "나 / 선생님 확인"),
+         ("report", "교정 리포트 쓰기 (Claude Opus 5.5)"), ("deploy", "사이트에 올리기")]
 
 OPTS = argparse.Namespace(push=True, report=True)
 SCORER = None  # scoring.Scorer (배경에서 불러옴)
@@ -172,7 +173,7 @@ def run_job(job: Job) -> None:
             prompt = (f"`.claude/commands/analyze-lesson.md` 를 읽고 그 절차를 그대로 따라 수업 {lid} 의 교정 리포트"
                       f"(docs/data/lessons/{lid}/analysis.json)를 작성해. $ARGUMENTS 는 {lid} 이다. "
                       "검사(validate.py)를 통과할 때까지 고친 뒤, 마지막에 한국어로 한두 줄 요약만 출력해.")
-            cmd = ["claude", "-p", prompt, "--permission-mode", "acceptEdits", "--no-session-persistence",
+            cmd = ["claude", "-p", prompt, "--model", REPORT_MODEL, "--permission-mode", "acceptEdits", "--no-session-persistence",
                    "--allowedTools", "Read", "Write", "Edit", "Glob", "Grep",
                    f"Bash(uv run pipeline/dump.py:*)", f"Bash(uv run pipeline/validate.py:*)"]
             rc = run_logged(job, cmd, timeout=CLAUDE_TIMEOUT)

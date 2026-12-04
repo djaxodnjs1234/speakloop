@@ -1,6 +1,6 @@
 /* =========================================================
    SpeakLoop — app.js : 화면 전환(해시 라우터)과 화면들
-   #/home · #/welcome(처음 안내) · #/add(수업 추가, 내 PC) · #/lessons · #/lesson/<id>[/<줄>|/report|/pron] · #/practice · #/sounds · #/sound/<패턴> · #/stats
+   #/home · #/welcome(처음 안내) · #/about(사용한 모델) · #/add(수업 추가, 내 PC) · #/lessons · #/lesson/<id>[/<줄>|/report|/pron] · #/practice · #/sounds · #/sound/<패턴> · #/stats
    ========================================================= */
 (function (SL) {
   'use strict';
@@ -28,7 +28,8 @@
         step('#/practice/today', '🎙 단어 카드 연습', '내 발음을 녹음하고 원어민 발음과 비교해요') +
         step('#/practice/mp', '👂 최소대립쌍 듣기', 'right/light처럼 헷갈리는 소리를 귀로 구분해요') +
       '</ol>' +
-      '<p class="muted sm">마이크 권한을 물으면 허용해 주세요. 연습 기록과 녹음은 이 기기에만 저장돼요.</p>' +
+      '<p class="muted sm">마이크 권한을 물으면 허용해 주세요. 연습 기록과 녹음은 이 기기에만 저장돼요. ' +
+        '<a href="#/about">어떤 AI 모델을 쓰는지 보기 →</a></p>' +
       '<button class="btn" data-welcome-close>닫기</button>' +
     '</section>';
   }
@@ -260,6 +261,7 @@
           '<div class="set-btns"><button class="btn" data-export>⬇️ 진도 내보내기</button><button class="btn" data-import>⬆️ 가져오기</button><input type="file" accept="application/json" data-file hidden></div>' +
           '<p class="muted sm">진도는 이 기기에만 저장돼요. 폰 ↔ Mac은 내보내기/가져오기로 옮기세요. 내 녹음은 옮겨지지 않아요.</p>' +
           '<a class="more left" href="#/welcome">👋 처음 안내 다시 보기</a>' +
+          '<a class="more left" href="#/about">🛠 사용한 모델 보기</a>' +
           '<p class="muted sm">SpeakLoop v' + SL.CONFIG.APP_VERSION + ' · 원어민 녹음: Wikimedia Commons(Wiktionary, Lingua Libre, CC BY-SA)</p>' +
         '</section>';
       $$('[data-set]', view).forEach(function (el) {
@@ -287,6 +289,40 @@
     });
   }
 
+  /* ---------------- 사용한 모델 · 만든 방법 ---------------- */
+  // 모델을 바꾸면 여기와 README '사용한 모델'을 같이 고친다.
+  function about() {
+    tab('stats');
+    var row = function (what, model, id, desc) {
+      return '<div class="mdl-row"><div class="mdl-what">' + what + '</div><div class="mdl-body"><b class="mdl-name">' + model + '</b>' +
+        (id ? '<code>' + id + '</code>' : '') + '<p>' + desc + '</p></div></div>';
+    };
+    view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/stats">←</a><h1>사용한 모델</h1>' +
+      '<p class="muted">어떤 부분을 어떤 모델이 하는지 정리했어요. 모두 추가 비용 없이 돌아가요.</p></header>' +
+      '<section class="card mdl-card"><h3>💻 Mac에서 돌리는 무료 공개 모델</h3>' +
+        '<p class="muted sm">수업 녹음을 처리할 때와 스튜디오(내 PC 모드)의 발음 정밀 분석에 써요. 인터넷으로 보내지 않고 Mac 안에서만 계산해요.</p>' +
+        row('📝 받아 적기', 'Whisper large-v3-turbo', 'mlx-community/whisper-large-v3-turbo',
+          'OpenAI가 공개한 음성 인식 모델을 Apple 칩에서 빠르게 돌리는 MLX 버전이에요. 문장과 단어마다 말한 시간까지 적어요.') +
+        row('👥 누가 말했나', 'pyannote 3.0 + WeSpeaker ResNet34', 'sherpa-onnx',
+          '목소리를 구간으로 나누고, 저장해 둔 내 목소리·선생님 목소리와 비교해 줄마다 나/선생님을 정해요.') +
+        row('👄 발음 판정', 'wav2vec2 XLSR-53 (음소 인식)', 'facebook/wav2vec2-xlsr-53-espeak-cv-ft',
+          'Meta가 공개한 모델로, 녹음을 글자가 아니라 <b>소리(음소)</b> 단위로 들어요. 정답 소리는 <b>eSpeak NG</b>(미국 영어 발음 사전)로 만들고, ' +
+          '한국인이 자주 바꾸는 소리(θ→s, r→l 등)와 비교해 어느 쪽에 더 가까운지 봐요. 수업의 발음 표시와 💻 정밀 분석이 모두 이 모델이에요.') +
+      '</section>' +
+      '<section class="card mdl-card"><h3>🤖 Claude Code (이미 쓰는 구독, 추가 비용 없음)</h3>' +
+        row('📋 교정 리포트', 'Claude Opus 5.5', 'claude-opus-5-5',
+          '받아 적은 스크립트와 발음 판정 결과를 읽고, 선생님이 고쳐 준 것·어색한 표현·발음 우선순위·쓸 만한 표현을 한국어로 정리해요. ' +
+          '형식 검사(validate.py)를 통과해야 사이트에 올라가요. Claude는 <b>글만 읽고 녹음 소리는 직접 듣지 않아요.</b>') +
+      '</section>' +
+      '<section class="card mdl-card"><h3>📱 폰 · 브라우저</h3>' +
+        row('🤖 기계가 알아들었나', '브라우저 내장 음성인식', 'Web Speech API',
+          '따라 말하기에서 내 말을 기계가 어떤 단어로 알아들었는지 보여 줘요. 크롬에서는 Google 음성인식이 처리해요.') +
+        row('🔊 원어민 발음', 'AI가 아닌 사람 녹음', 'Wikimedia Commons',
+          '위키낱말사전·Lingua Libre에 올라온 원어민 <b>사람 녹음</b>이에요. AI 음성(TTS)은 쓰지 않아요.') +
+      '</section>' +
+      '<p class="muted sm">자동 판정이라 틀릴 수 있어요. 한 번의 결과보다 여러 번 반복되는 패턴과 추이를 보세요.</p>';
+  }
+
   /* ---------------- 라우터 ---------------- */
   function route() {
     var h = location.hash.replace(/^#\/?/, '') || 'home', parts = h.split('/');
@@ -307,6 +343,7 @@
       case 'sounds': return sounds();
       case 'sound': return sound(parts[1]);
       case 'stats': return stats();
+      case 'about': return about();
       default: return home();
     }
   }

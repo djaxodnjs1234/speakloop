@@ -380,3 +380,14 @@ details.tips ul { padding-left: 1.1rem; margin: .4rem 0 0; font-size: .9rem; }
 .pa-tip summary { cursor: pointer; font-weight: 600; }
 .pa-tip ol { margin: 6px 0 2px; padding-left: 1.3em; }
 .pa-tip li { margin: 3px 0; }
+
+/* 사용한 모델 (#/about) */
+.mdl-card h3 { margin-bottom: 4px; }
+.mdl-row { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.mdl-card > p + .mdl-row, .mdl-card > h3 + .mdl-row { border-top: 0; }
+.mdl-what { flex: 0 0 132px; font-weight: 700; font-size: .92rem; }
+.mdl-body { flex: 1; min-width: 0; }
+.mdl-name { display: block; color: var(--brand); }
+.mdl-body code { display: inline-block; margin-top: 2px; font-size: .74rem; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--text-2); word-break: break-all; }
+.mdl-body p { margin: 6px 0 0; font-size: .9rem; color: var(--text-2); }
+@media (max-width: 520px) { .mdl-row { flex-direction: column; gap: 4px; } .mdl-what { flex: none; } }

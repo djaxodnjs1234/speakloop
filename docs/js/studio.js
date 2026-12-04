@@ -92,7 +92,7 @@
         h += '<div class="pa-issue ok"><div>✓ <b>' + esc(SL.patName(p)) + '</b> 소리 잘 났어요</div>' + tips(p, false) + '</div>';
       });
     }
-    h += '<p class="muted sm">자동 판정이라 틀릴 수 있어요. 같은 결과가 여러 번 나오면 믿어도 돼요.</p>';
+    h += '<p class="muted sm">Mac의 wav2vec2 음소 모델이 판정했어요(<a href="#/about">사용한 모델</a>). 자동 판정이라 틀릴 수 있으니, 같은 결과가 여러 번 나오면 믿으세요.</p>';
     el.innerHTML = h;
   };
   UI.analyze = function (el, blob, mime, text, pats) {
@@ -109,7 +109,8 @@
   UI.addScreen = function (view) {
     clearTimeout(poll);
     var head = '<header class="page-h"><a class="icon-btn" href="#/lessons">←</a><h1>＋ 수업 추가</h1>' +
-      '<p class="muted">수업 녹음을 올리면 받아 적기 · 발음 분석 · 교정 리포트를 만들고 사이트에 올려요.</p></header>';
+      '<p class="muted">수업 녹음을 올리면 받아 적기(Whisper) · 발음 분석(wav2vec2) · 교정 리포트(Claude Opus 5.5)를 만들고 사이트에 올려요. ' +
+      '<a href="#/about">사용한 모델 →</a></p></header>';
     if (!SL.local) {
       view.innerHTML = head + '<section class="card">' +
         '<div class="drop disabled"><div class="drop-ico">📂</div><b>녹음 파일을 여기에 끌어다 놓기</b></div>' +

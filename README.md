@@ -76,6 +76,17 @@
 
 ## 3. 처리 방식 (Mac에서, 무료 · 로컬)
 
+### 사용한 모델 한눈에 (사이트의 기록 → 🛠 사용한 모델, `#/about`에도 있어요)
+
+| 하는 일 | 모델 | 어디서 |
+|---|---|---|
+| 받아 적기 | Whisper large-v3-turbo (`mlx-community/whisper-large-v3-turbo`) | Mac (무료, 로컬) |
+| 나/선생님 구분 | pyannote segmentation 3.0 + WeSpeaker ResNet34 (sherpa-onnx) | Mac (무료, 로컬) |
+| 발음 판정 (수업 발음 표시 · 💻 정밀 분석) | wav2vec2 XLSR-53 음소 인식 (`facebook/wav2vec2-xlsr-53-espeak-cv-ft`) + eSpeak NG 발음 사전 | Mac (무료, 로컬) |
+| 교정 리포트 | Claude Opus 5.5 (`claude-opus-5-5`) — 글만 읽고 소리는 듣지 않음 | Claude Code (구독) |
+| "기계가 알아들었나" | 브라우저 내장 음성인식 (Web Speech API, 크롬은 Google 음성인식) | 폰·PC 브라우저 |
+| 원어민 발음 | 모델 아님: Wikimedia Commons 사람 녹음 (TTS 안 씀) | — |
+
 ```
 녹음 mp3 ─┬─ ffmpeg ─ 분석용 16kHz wav / 재생용 m4a (모노 48kbps, 20분 ≈ 7MB)
           ├─ 전사: mlx-whisper large-v3-turbo (Apple GPU, 단어 단위 시간)
