@@ -25,7 +25,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import LESSONS, ROOT, log, write_json  # noqa: E402
+from common import LESSONS, ROOT, WORK, log, write_json  # noqa: E402
 import dump  # noqa: E402
 import index  # noqa: E402
 import settings  # noqa: E402
@@ -52,6 +52,9 @@ ENGINES: dict[str, dict] = {
 assert tuple(ENGINES) == settings.ENGINE_IDS
 
 
+USAGE: list[dict] = []  # 이번 실행에서 AI 를 부른 기록 (Claude 만: 토큰·API 기준 금액)
+
+
 class ReportError(Exception):
     def __init__(self, kind: str, msg: str):
         super().__init__(msg)
@@ -72,7 +75,7 @@ def find_bin(eid: str) -> str | None:
 def command(eid: str, exe: str, outfile: Path) -> list[str]:
     if eid == "claude":
         # 도구 없이 글만 주고받는다. 모델은 사이트에 적은 것과 같게 고정.
-        return [exe, "-p", "--model", "claude-opus-5-5", "--tools", "", "--no-session-persistence"]
+        return [exe, "-p", "--model", "claude-opus-5-5", "--tools", "", "--no-session-persistence", "--output-format", "json"]
     if eid == "codex":
         # stdin 전체가 질문('-'), 읽기 전용, 기록 남기지 않음, 마지막 답만 파일로
         return [exe, "exec", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral", "-o", str(outfile), "-"]
@@ -111,7 +114,20 @@ def ask(eid: str, prompt: str, timeout: int = TIMEOUT) -> str:
         except subprocess.TimeoutExpired:
             raise ReportError("timeout", message(eid, "timeout")) from None
         text = out.read_text(encoding="utf-8") if out.exists() and out.stat().st_size else p.stdout
-        if p.returncode != 0 or not text.strip():
+        failed = p.returncode != 0
+        if eid == "claude":  # --output-format json: 답(result)과 토큰 사용량(usage)
+            try:
+                j = json.loads(p.stdout)
+                u = j.get("usage") or {}
+                USAGE.append({"input": u.get("input_tokens", 0), "cache_write": u.get("cache_creation_input_tokens", 0),
+                              "cache_read": u.get("cache_read_input_tokens", 0), "output": u.get("output_tokens", 0),
+                              "thinking": (u.get("output_tokens_details") or {}).get("thinking_tokens", 0),
+                              "usd": j.get("total_cost_usd"), "sec": round((j.get("duration_ms") or 0) / 1000)})
+                text = j.get("result") or ""
+                failed = failed or bool(j.get("is_error"))
+            except (json.JSONDecodeError, AttributeError):
+                pass
+        if failed or not text.strip():
             both = (p.stdout or "") + "\n" + (p.stderr or "")
             tail = " ".join(both.split())[-200:]
             log(f"{ENGINES[eid]['label']} 종료 코드 {p.returncode}: {tail}")
@@ -144,7 +160,29 @@ def build_prompt(lid: str, s: dict | None = None) -> str:
             f"\"id\" 는 \"{lid}\".\n\n## 수업 스크립트\n" + dump.render(lid))
 
 
+def usage_summary(lid: str) -> None:
+    """Claude 를 부른 기록을 로그에 한 줄로 남기고 work/<id>/report_usage.json 에 저장한다(공개 안 됨)."""
+    if not USAGE:
+        return
+    t = {k: sum(u.get(k) or 0 for u in USAGE) for k in ("input", "cache_write", "cache_read", "output", "thinking", "usd", "sec")}
+    tin = t["input"] + t["cache_write"] + t["cache_read"]
+    log(f"토큰 사용: 보낸 글 {tin:,} · 받은 글 {t['output']:,}(생각 {t['thinking']:,} 포함) · {len(USAGE)}번 호출 · {t['sec']}초"
+        f" · API 요금으로 치면 약 ${t['usd']:.2f} (구독은 추가 요금 없이 사용량 한도에서 빠짐)")
+    write_json(WORK / lid / "report_usage.json", {"calls": USAGE, "total": t}, pretty=True)
+
+
 def write_report(lid: str, eid: str) -> dict:
+    USAGE.clear()
+    try:
+        return _write_report(lid, eid)
+    finally:
+        try:
+            usage_summary(lid)
+        except Exception as e:  # noqa: BLE001 — 기록 실패로 리포트를 망치지 않게
+            log(f"(토큰 기록 실패: {e})")
+
+
+def _write_report(lid: str, eid: str) -> dict:
     if not (LESSONS / lid / "transcript.json").exists():
         raise ReportError("failed", f"수업 {lid} 의 받아 적기 결과가 없어요.")
     path = LESSONS / lid / "analysis.json"
