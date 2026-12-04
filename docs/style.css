@@ -77,6 +77,17 @@ body.in-lesson .view { padding-bottom: calc(var(--tab-h) + var(--bar-h) + 24px +
 .pat-chip { display: inline-block; font-size: .76rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); }
 .pat-chip.teacher { background: var(--amber-soft); color: var(--amber); }
 .more { display: block; text-align: right; font-size: .88rem; font-weight: 600; margin-top: 8px; }
+.more.left { text-align: left; }
+/* 처음 안내 카드 (#/welcome) */
+.welcome { border: 2px solid var(--brand-soft); }
+.welcome h2 { margin-bottom: .2rem; }
+.wl-steps { list-style: none; counter-reset: wl; margin: 10px 0 6px; padding: 0; display: grid; gap: 8px; }
+.wl-steps li { counter-increment: wl; }
+.wl-steps a { display: grid; grid-template-columns: 28px 1fr; column-gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); color: var(--text); }
+.wl-steps a::before { content: counter(wl); grid-row: span 2; width: 28px; height: 28px; border-radius: 50%; background: var(--brand); color: var(--brand-ink); font-weight: 700; font-size: .9rem; display: flex; align-items: center; justify-content: center; }
+.wl-steps b { font-size: .95rem; }
+.wl-steps span { font-size: .82rem; color: var(--text-2); }
+.wl-steps a:active { background: var(--brand-soft); }
 .chev { color: var(--text-2); font-size: 1.4rem; margin-left: auto; padding-left: 8px; }
 .spinner { width: 28px; height: 28px; margin: 30px auto 10px; border: 3px solid var(--line); border-top-color: var(--brand); border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

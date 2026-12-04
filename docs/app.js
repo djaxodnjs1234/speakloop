@@ -1,6 +1,6 @@
 /* =========================================================
    SpeakLoop — app.js : 화면 전환(해시 라우터)과 화면들
-   #/home · #/lessons · #/lesson/<id>[/<줄>] · #/practice · #/sounds · #/sound/<패턴> · #/stats
+   #/home · #/welcome(처음 안내) · #/lessons · #/lesson/<id>[/<줄>|/report|/pron] · #/practice · #/sounds · #/sound/<패턴> · #/stats
    ========================================================= */
 (function (SL) {
   'use strict';
@@ -11,11 +11,34 @@
   function dday() { var n = SL.diffDays(SL.today(), SL.CONFIG.PROGRAM_START); return n > 0 ? 'D-' + n : n === 0 ? 'D-DAY' : '연수 ' + (1 - n) + '일차'; }
   function pct(v) { return Math.round((v || 0) * 100) + '%'; }
 
+  /* ---------------- 처음 온 사람(조교님 등)을 위한 안내 ---------------- */
+  // 이 브라우저에서 처음 열었을 때와 #/welcome 으로 열었을 때 홈 맨 위에 보여 준다.
+  function welcomeCard(lessons) {
+    var pick = lessons.filter(function (l) { return l.id === '2026-11-20'; })[0] || lessons[0];
+    var lid = pick ? pick.id : '';
+    var step = function (href, title, desc) {
+      return '<li><a href="' + href + '"><b>' + title + '</b><span>' + desc + '</span></a></li>';
+    };
+    return '<section class="card welcome" data-welcome>' +
+      '<h2>👋 SpeakLoop 둘러보기</h2>' +
+      '<p>필리핀 선생님과 한 영어 수업 녹음으로 만든 듣기·발음 교정 사이트예요. 아래 순서로 눌러 보세요.</p>' +
+      '<ol class="wl-steps">' +
+        (lid ? step('#/lesson/' + lid, '🎧 수업 듣기', '문장을 누르면 그 부분부터 재생돼요') +
+               step('#/lesson/' + lid + '/report', '📝 리포트 보기', '선생님이 고쳐 준 것과 고칠 점을 정리했어요') : '') +
+        step('#/practice/today', '🎙 단어 카드 연습', '내 발음을 녹음하고 원어민 발음과 비교해요') +
+        step('#/practice/mp', '👂 최소대립쌍 듣기', 'right/light처럼 헷갈리는 소리를 귀로 구분해요') +
+      '</ol>' +
+      '<p class="muted sm">마이크 권한을 물으면 허용해 주세요. 연습 기록과 녹음은 이 기기에만 저장돼요.</p>' +
+      '<button class="btn" data-welcome-close>닫기</button>' +
+    '</section>';
+  }
+
   /* ---------------- 홈 ---------------- */
-  function home() {
+  function home(showWelcome) {
     tab('home');
     Promise.all([SL.data.lessons(), SL.data.deck()]).then(function (r) {
       var lessons = r[0], deck = r[1], q = SL.Practice.queue(deck), latest = lessons[0];
+      var welcome = showWelcome || !SL.state.welcomed;
       var agg = SL.aggregatePatterns(lessons, 3);
       var weak = Object.keys(agg).filter(function (k) { return agg[k].n >= 8 && agg[k].err > 0; })
         .sort(function (a, b) { return agg[b].rate - agg[a].rate; }).slice(0, 3);
@@ -25,6 +48,7 @@
           '<div class="brand"><img class="logo-img" src="icons/icon-192.png" alt=""> SpeakLoop</div>' +
           '<div class="dday">' + esc(SL.CONFIG.PROGRAM_NAME) + ' <b>' + dday() + '</b></div>' +
         '</header>' +
+        (welcome ? welcomeCard(lessons) : '') +
         '<section class="card today">' +
           '<div class="today-l"><h2>오늘의 연습</h2><p><b>' + q.due.length + '</b> 복습 · <b>' + q.fresh.length + '</b> 새 항목</p>' +
           '<p class="muted sm">🔥 ' + SL.currentStreak() + '일 연속 · 오늘 ' + d.a + '개 · 녹음 ' + (d.rec || 0) + '번</p></div>' +
@@ -44,6 +68,13 @@
         '<div data-ask></div>';
       var b = $('[data-start]', view);
       if (b) b.onclick = function () { SL.Sfx.unlock(); location.hash = '#/practice/today'; };
+      var wc = $('[data-welcome-close]', view);
+      if (wc) wc.onclick = function () {
+        SL.state.welcomed = true; SL.save();
+        var card = $('[data-welcome]', view); if (card) card.remove();
+        // #/welcome 으로 들어왔으면 새로고침해도 다시 뜨지 않게 주소를 홈으로 바꿔 둔다
+        if (/^#\/?welcome/.test(location.hash)) history.replaceState(null, '', '#/home');
+      };
       if (latest && latest.analyzed) SL.data.analysis(latest.id).then(function (an) {
         if (an && an.ask_teacher && an.ask_teacher.length && view.isConnected)
           $('[data-ask]', view).innerHTML = '<section class="card"><h3>🙋 다음 수업에서 선생님께</h3><ul class="plain ask">' + an.ask_teacher.slice(0, 4).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></section>';
@@ -227,6 +258,7 @@
           '<label class="set-row">음성인식 채점' + (SL.SR.available() ? '' : ' <small class="muted">(이 브라우저 미지원)</small>') + ' <input type="checkbox" data-set="sr"' + (s.settings.sr ? ' checked' : '') + '></label>' +
           '<div class="set-btns"><button class="btn" data-export>⬇️ 진도 내보내기</button><button class="btn" data-import>⬆️ 가져오기</button><input type="file" accept="application/json" data-file hidden></div>' +
           '<p class="muted sm">진도는 이 기기에만 저장돼요. 폰 ↔ Mac은 내보내기/가져오기로 옮기세요. 내 녹음은 옮겨지지 않아요.</p>' +
+          '<a class="more left" href="#/welcome">👋 처음 안내 다시 보기</a>' +
           '<p class="muted sm">SpeakLoop v' + SL.CONFIG.APP_VERSION + ' · 원어민 녹음: Wikimedia Commons(Wiktionary, Lingua Libre, CC BY-SA)</p>' +
         '</section>';
       $$('[data-set]', view).forEach(function (el) {
@@ -264,7 +296,11 @@
     window.scrollTo(0, 0);
     switch (parts[0]) {
       case 'lessons': return lessons();
-      case 'lesson': tab('lessons'); return SL.Player.open(view, parts[1], { line: parts[2] != null ? +parts[2] : null, pane: parts[2] != null ? 'script' : null });
+      case 'lesson':
+        tab('lessons');
+        if (parts[2] === 'report' || parts[2] === 'pron') return SL.Player.open(view, parts[1], { line: null, pane: parts[2] });
+        return SL.Player.open(view, parts[1], { line: parts[2] != null ? +parts[2] : null, pane: parts[2] != null ? 'script' : null });
+      case 'welcome': return home(true);
       case 'practice': return practice(parts.slice(1).join('/'));
       case 'sounds': return sounds();
       case 'sound': return sound(parts[1]);
