@@ -67,8 +67,7 @@
       var personal = SL.mode === 'personal';
       var welcome = !personal && (showWelcome || !SL.state.welcomed);
       var agg = SL.aggregatePatterns(lessons, 3);
-      var weak = Object.keys(agg).filter(function (k) { return agg[k].n >= 8 && agg[k].err > 0; })
-        .sort(function (a, b) { return agg[b].rate - agg[a].rate; }).slice(0, 3);
+      var weak = Object.keys(agg).filter(function (k) { return agg[k].score > 0; }).sort(SL.byPriority(agg)).slice(0, 3);
       var t = SL.today(), d = SL.state.days[t] || { a: 0, rec: 0, mp: 0 };
       view.innerHTML =
         '<header class="hero">' +
@@ -81,10 +80,10 @@
           '<p class="muted sm">🔥 ' + SL.currentStreak() + '일 연속 · 오늘 ' + d.a + '개 · 녹음 ' + (d.rec || 0) + '번</p></div>' +
           '<button class="btn primary big" data-start' + (q.all.length ? '' : ' disabled') + '>' + (q.all.length ? '시작 ▶' : '오늘 완료 ✓') + '</button>' +
         '</section>' +
-        (weak.length ? '<section class="card"><h3>내 발음 약점 Top ' + weak.length + ' <span class="muted sm">최근 3개 수업</span></h3>' +
+        (weak.length ? '<section class="card"><h3>내 발음 약점 Top ' + weak.length + ' <span class="muted sm">최근 3개 수업 · 자주 틀린 순</span></h3>' +
           weak.map(function (k, i) {
             return '<a class="weak-row" href="#/sound/' + k + '"><span class="rank">' + (i + 1) + '</span><span class="wk-name">' + esc(SL.patName(k)) +
-              '<small>' + esc((SL.PAT[k] || {}).sym || '') + '</small></span>' + spark(agg[k].perLesson) + '<b class="wk-v">' + pct(agg[k].rate) + '</b></a>';
+              '<small>' + esc((SL.PAT[k] || {}).sym || '') + '</small></span>' + spark(agg[k].perLesson) + wkVal(agg[k]) + '</a>';
           }).join('') + '<a class="more" href="#/sounds">발음 사전 전체 →</a></section>' : '') +
         (latest ? '<section class="card"><h3>최근 수업</h3>' + lessonRow(latest) + '<a class="more" href="#/lessons">전체 ' + lessons.length + '개 →</a></section>' : emptyLessons()) +
         '<section class="card quick">' +
@@ -108,6 +107,10 @@
           $('[data-ask]', view).innerHTML = '<section class="card"><h3>🙋 다음 수업에서 선생님께</h3><ul class="plain ask">' + an.ask_teacher.slice(0, 4).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></section>';
       });
     });
+  }
+  // 약점 줄 오른쪽: 확정 횟수(+못 알아들음)와 오류율
+  function wkVal(a) {
+    return '<span class="wk-v"><b>' + SL.prioText(a) + '</b><small>오류율 ' + pct(a.rate) + '</small></span>';
   }
   function emptyLessons() {
     return SL.local ? '<section class="card"><p>아직 수업이 없어요. 수업 녹음 파일을 올려 보세요.</p><a class="btn primary" href="#/add">＋ 수업 올리기</a></section>'
@@ -166,8 +169,7 @@
   function mpPicker() {
     SL.data.lessons().then(function (ls) {
       var agg = SL.aggregatePatterns(ls, 3);
-      var ps = SL.PATTERNS.filter(function (p) { return p.pairs && p.pairs.length; })
-        .sort(function (a, b) { return ((agg[b.id] || {}).rate || 0) - ((agg[a.id] || {}).rate || 0); });
+      var ps = SL.PATTERNS.filter(function (p) { return p.pairs && p.pairs.length; }).sort(SL.byPriority(agg));
       view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/practice">←</a><h1>👂 최소대립쌍 듣기</h1><p class="muted">내 약점 순서예요. 귀로 구분할 수 있어야 입으로도 고쳐져요.</p></header>' +
         '<section class="card list">' + ps.map(function (p) {
           var m = SL.state.mp[p.id], a = agg[p.id];
@@ -215,14 +217,16 @@
     tab('sounds');
     SL.data.lessons().then(function (ls) {
       var agg = SL.aggregatePatterns(ls, 3);
-      var ps = SL.PATTERNS.slice().sort(function (a, b) { return ((agg[b.id] || {}).rate || 0) - ((agg[a.id] || {}).rate || 0); });
-      view.innerHTML = '<header class="page-h"><h1>발음 사전</h1><p class="muted">한국어 화자에게 흔한 영어 발음 패턴 · 내 오류율 높은 순 (최근 3개 수업)</p></header>' +
+      var ps = SL.PATTERNS.slice().sort(SL.byPriority(agg));
+      view.innerHTML = '<header class="page-h"><h1>발음 사전</h1><p class="muted">한국어 화자에게 흔한 영어 발음 패턴 · 내가 자주 틀린 순 (최근 3개 수업)</p></header>' +
         '<section class="card list">' + ps.map(function (p) {
           var a = agg[p.id];
           return '<a class="weak-row" href="#/sound/' + p.id + '"><span class="wk-name">' + esc(p.name) + '<small>' + esc(p.sym) + '</small></span>' +
-            (a ? spark(a.perLesson) + '<b class="wk-v">' + pct(a.rate) + '</b>' : '<span class="muted sm">검사 없음</span>') + '</a>';
+            (a && a.n ? spark(a.perLesson) + wkVal(a) : '<span class="muted sm">검사 없음</span>') + '</a>';
         }).join('') + '</section>' +
-        '<p class="muted sm pad">오류율 = 내 말에서 그 소리가 나와야 할 자리 중 한국어식으로 들린 비율. 원어민 낭독으로 검증했을 때 대부분 0~2%예요.</p>';
+        '<p class="muted sm pad">순서 = 확정 오류 횟수 + 실제로 못 알아들은 횟수 × ' + SL.HEARD_WEIGHT + ' (선생님이 되묻거나 기계가 다른 단어로 받아 적은 경우). ' +
+          'the·that·of 같은 짧은 단어는 빠른 말에서 원어민도 약하게 내서 순서에서 뺐어요(밑줄 표시는 그대로). ' +
+          '오류율 = 그 소리가 나와야 할 자리 중 한국어식으로 들린 비율 — 원어민 낭독으로 검증했을 때 대부분 0~2%예요.</p>';
     });
   }
   function sound(id) {
@@ -233,7 +237,8 @@
       var mine = deck.filter(function (i) { return i.kind === 'word' && (i.pats || []).indexOf(id) >= 0; });
       view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/sounds">←</a><h1>' + esc(p.name) + '</h1><p class="sym">' + esc(p.sym) + '</p></header>' +
         '<section class="card"><p>' + esc(p.problem) + '</p><h3>👄 이렇게 내요</h3><ul class="how">' + p.how.map(function (h) { return '<li>' + esc(h) + '</li>'; }).join('') + '</ul></section>' +
-        (a ? '<section class="card"><h3>내 오류율 추이</h3>' + lineChart(a.perLesson.map(function (x) { return { x: x[0].slice(5).replace('-', '/'), y: x[1] }; }), { pct: true }) + '</section>' : '') +
+        (a ? '<section class="card"><h3>내 오류율 추이</h3>' + lineChart(a.perLesson.map(function (x) { return { x: x[0].slice(5).replace('-', '/'), y: x[1] }; }), { pct: true }) +
+          '<p class="muted sm">지금까지 ' + SL.prioText(a) + (a.fn ? ' · the·that 같은 짧은 단어에서 ' + a.fn + '번 (순위에서 뺌)' : '') + '</p></section>' : '') +
         (p.pairs.length ? '<section class="card"><h3>최소대립쌍 <span class="muted sm">눌러서 비교</span></h3><div class="pairs">' + p.pairs.map(function (x) {
           return '<div class="pair"><button class="chip-btn" data-w="' + esc(x[0]) + '">▶ ' + esc(x[0]) + '</button><span>vs</span><button class="chip-btn" data-w="' + esc(x[1]) + '">▶ ' + esc(x[1]) + '</button></div>';
         }).join('') + '</div><a class="btn primary" href="#/practice/mp/' + id + '">👂 듣기 퀴즈 시작</a></section>' : '') +

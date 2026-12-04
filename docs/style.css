@@ -117,6 +117,11 @@ body.in-lesson .toast { bottom: calc(var(--tab-h) + var(--bar-h) + 20px + var(--
 .wk-name { flex: 1; font-weight: 600; }
 .wk-name small { display: block; color: var(--text-2); font-weight: 500; }
 .wk-v { min-width: 44px; text-align: right; color: var(--bad); }
+.wk-v small { display: block; font-size: .72rem; color: var(--text-2); font-weight: 500; }
+.wk-v b { font-size: .88rem; white-space: nowrap; }
+.wk-v .heard { display: block; color: var(--amber); }
+.wk-v .sep { display: none; }
+.heard { color: var(--amber); }
 .spark { width: 64px; height: 22px; flex: none; }
 .spark path { fill: none; stroke: var(--brand); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px; }

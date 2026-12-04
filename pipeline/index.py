@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 from common import DATA, LESSONS, clean_word, log, read_json, write_json
+import patterns
 
 MAX_WORDS = 120   # 덱에 넣을 단어 수 상한 (점수 높은 순)
 
@@ -19,6 +20,25 @@ def _load_all():
         tr = read_json(d / "transcript.json")
         if tr:
             out.append((tr, read_json(d / "pron.json") or {}, read_json(d / "analysis.json") or {}))
+    return out
+
+
+HEARD_WEIGHT = 5  # 실제로 못 알아들은 1번 = 확정 오류 5번 (docs/js/core.js 의 우선순위 계산과 같게)
+
+
+def priority(pr: dict, an: dict | None = None) -> dict:
+    """발음 패턴 우선순위 재료: {패턴: {"hi": 확정(짧은 기능어 제외), "fn": 기능어에서 확정, "heard": 못 알아들음}}
+    · 기능어(the, that, of …)는 빠른 말에서 원어민도 약하게 내므로 우선순위에서 뺀다 (표시는 그대로).
+    · heard: 리포트의 발음 항목 중 선생님이 되묻거나(teacher) 기계가 다른 단어로 받아 적은(asr) 것."""
+    out: dict[str, dict] = {}
+    for f in pr.get("flags", []):
+        if f.get("c") != "high":
+            continue
+        o = out.setdefault(f["p"], {"hi": 0, "fn": 0, "heard": 0})
+        o["fn" if clean_word(f.get("w", "")) in patterns.FUNCTION_WORDS else "hi"] += 1
+    for x in (an or {}).get("pronunciation", []):
+        if x.get("by") in ("teacher", "asr") and x.get("p"):
+            out.setdefault(x["p"], {"hi": 0, "fn": 0, "heard": 0})["heard"] += 1
     return out
 
 
@@ -36,6 +56,7 @@ def _lesson_entry(tr, pr, an) -> dict:
         "flags_high": sum(1 for f in flags if f["c"] == "high"),
         "flags_mid": sum(1 for f in flags if f["c"] == "mid"),
         "pats": {k: [v["n"], v["high"] + v["mid"]] for k, v in pr.get("patterns", {}).items()},
+        "prio": priority(pr, an),
         "corrections": len(an.get("corrections", [])),
         "analyzed": bool(an),
         "warn": tr.get("warn", []),

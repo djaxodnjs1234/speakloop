@@ -8,7 +8,7 @@ window.SL = window.SL || {};
   'use strict';
 
   var CONFIG = SL.CONFIG = {
-    APP_VERSION: '1.2.0',
+    APP_VERSION: '1.2.1',
     PROGRAM_START: '2027-01-04',     // UVic 수업 시작일 (D-day). 스튜디오에서는 설정값으로 바뀐다 (비우면 D-day 숨김)
     PROGRAM_NAME: 'UVic 수업 시작',
     LESSON_DESC: '필리핀 선생님과의 화상 수업',
@@ -204,18 +204,44 @@ window.SL = window.SL || {};
   SL.patName = function (id) { return (SL.PAT[id] && SL.PAT[id].name) || id; };
 
   /* 여러 수업의 패턴 집계: { pat: { n, err, rate, perLesson: [[date, rate], ...] } } */
+  /* 우선순위(score) = 최근 수업의 확정 오류 횟수(the·that·of 같은 짧은 기능어 제외) + 실제로 못 알아들은 횟수 × 5
+     (선생님이 되묻거나 기계가 다른 단어로 받아 적은 것 — 리포트 근거). pipeline/index.py 의 priority() 와 같은 기준.
+     rate(오류율)는 참고로 같이 둔다. */
+  SL.HEARD_WEIGHT = 5;
   SL.aggregatePatterns = function (lessons, lastN) {
     var ls = lessons.filter(function (l) { return (l.warn || []).indexOf('me_quiet') < 0; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     var recent = lastN ? ls.slice(-lastN) : ls, out = {};
+    var get = function (k) { return out[k] || (out[k] = { n: 0, err: 0, rate: 0, hi: 0, fn: 0, heard: 0, score: 0, perLesson: [] }); };
     ls.forEach(function (l) {
+      var isRecent = recent.indexOf(l) >= 0;
       Object.keys(l.pats || {}).forEach(function (k) {
-        var o = out[k] || (out[k] = { n: 0, err: 0, rate: 0, perLesson: [] });
-        var v = l.pats[k];
+        var o = get(k), v = l.pats[k];
         o.perLesson.push([l.date, v[0] ? v[1] / v[0] : 0, v[0]]);
-        if (recent.indexOf(l) >= 0) { o.n += v[0]; o.err += v[1]; }
+        if (isRecent) { o.n += v[0]; o.err += v[1]; }
+      });
+      if (!isRecent) return;
+      Object.keys(l.prio || {}).forEach(function (k) {
+        var o = get(k), v = l.prio[k];
+        o.hi += v.hi || 0; o.fn += v.fn || 0; o.heard += v.heard || 0;
       });
     });
-    Object.keys(out).forEach(function (k) { out[k].rate = out[k].n ? out[k].err / out[k].n : 0; });
+    Object.keys(out).forEach(function (k) {
+      var o = out[k];
+      o.rate = o.n ? o.err / o.n : 0;
+      o.score = o.hi + SL.HEARD_WEIGHT * o.heard;
+    });
     return out;
+  };
+  /* 우선순위 높은 순 정렬 (같으면 오류율) */
+  SL.byPriority = function (agg) {
+    return function (a, b) {
+      var x = agg[a.id || a] || {}, y = agg[b.id || b] || {};
+      return ((y.score || 0) - (x.score || 0)) || ((y.rate || 0) - (x.rate || 0));
+    };
+  };
+  /* "확정 25번 · 못 알아들음 1번" */
+  SL.prioText = function (a) {
+    if (!a) return '';
+    return '확정 ' + a.hi + '번' + (a.heard ? '<span class="sep"> · </span><b class="heard">못 알아들음 ' + a.heard + '번</b>' : '');
   };
 })(window.SL);
