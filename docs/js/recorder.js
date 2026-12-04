@@ -101,7 +101,8 @@
             if (!stopped) { clearTimeout(timer); stopped = done; try { mr.stop(); } catch (e) { /* 이미 정지 */ } }
             return stopped;
           },
-          done: done
+          done: done,
+          track: s.getAudioTracks()[0] || null
         };
         return ctl;
       });
@@ -110,31 +111,60 @@
   })();
 
   /* ---------------- 음성인식 ---------------- */
+  /* 데스크톱 크롬은 녹음하면서 동시에 인식할 수 있다.
+     안드로이드 등 폰은 녹음이 마이크를 잡고 있으면 인식기가 아무 소리도 못 듣는 경우가 많다.
+     → 녹음 트랙을 인식기에 넘겨 보고(start(track) 지원 브라우저), 그래도 못 들으면
+       이 기기를 'separate'로 기억해 두고 녹음이 끝난 뒤 마이크를 놓고 한 번 더 말하게 한다(listen). */
   SL.SR = (function () {
     var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    var MODE_KEY = 'speakloop.srmode.v1';
     function supported() { return !!Ctor && SL.state.settings.sr; }
-    /* 반환: { stop(): Promise<{alts: string[], error?}> } */
-    function start() {
-      if (!supported()) return null;
-      var r, alts = [], err = null, ended = false, resolveEnd;
-      var endP = new Promise(function (res) { resolveEnd = res; });
+    function run(track) {
+      var r, alts = [], err = null, resolveEnd;
+      var done = new Promise(function (res) { resolveEnd = res; });
       try {
         r = new Ctor(); r.lang = 'en-US'; r.interimResults = false; r.maxAlternatives = 5; r.continuous = false;
         r.onresult = function (e) {
           for (var i = 0; i < e.results.length; i++) for (var j = 0; j < e.results[i].length; j++) alts.push(e.results[i][j].transcript.trim());
         };
         r.onerror = function (e) { err = e.error || 'error'; };
-        r.onend = function () { ended = true; resolveEnd(); };
-        r.start();
+        r.onend = function () { resolveEnd(); };
+        if (track) { try { r.start(track); } catch (e) { r.start(); } } else r.start();
       } catch (e) { return null; }
       return {
+        stop: function () { try { r.stop(); } catch (e) { /* 이미 끝남 */ } },
+        done: done,
+        result: function () { return { alts: alts.filter(Boolean), error: err }; }
+      };
+    }
+    /* 녹음과 동시에 듣기. 반환: { stop(): Promise<{alts, error}> } */
+    function start(track) {
+      if (!supported()) return null;
+      var h = run(track);
+      if (!h) return null;
+      return {
         stop: function () {
-          if (!ended) try { r.stop(); } catch (e) { /* 무시 */ }
-          return Promise.race([endP, new Promise(function (res) { setTimeout(res, 2500); })]).then(function () { return { alts: alts, error: err }; });
+          h.stop();
+          return Promise.race([h.done, new Promise(function (res) { setTimeout(res, 2500); })]).then(h.result);
         }
       };
     }
-    return { supported: supported, start: start, available: function () { return !!Ctor; } };
+    /* 혼자 듣기: 마이크를 놓아 주고, 말이 끝나거나 maxMs가 지나면 결과 */
+    function listen(maxMs) {
+      if (SL.Rec) SL.Rec.release();
+      if (SL.playUrl && SL.playUrl.stop) SL.playUrl.stop();
+      var h = Ctor ? run(null) : null;
+      if (!h) return Promise.resolve({ alts: [], error: 'start' });
+      var t = setTimeout(h.stop, maxMs || 8000);
+      return h.done.then(function () { clearTimeout(t); return h.result(); });
+    }
+    return {
+      supported: supported, start: start, listen: listen, mobile: MOBILE,
+      available: function () { return !!Ctor; },
+      separate: function () { return SL.store.get(MODE_KEY) === 'separate'; },
+      setSeparate: function () { SL.store.set(MODE_KEY, 'separate'); }
+    };
   })();
 
   /* 기대 문장 vs 인식 결과 단어 비교: [{w, ok}] (LCS) */
@@ -196,13 +226,15 @@
   /* 오디오 Blob/URL 재생 (내 녹음) */
   SL.playUrl = (function () {
     var a = null;
-    return function (url) {
+    function play(url) {
       if (!a) { a = new Audio(); a.setAttribute('playsinline', ''); }
       if (SL.Clip) SL.Clip.stop(); if (SL.Voice) SL.Voice.stop();
       a.src = url;
       return Promise.resolve(a.play()).then(function () {
         return new Promise(function (res) { a.onended = function () { res(true); }; setTimeout(function () { res(true); }, 30000); });
       }).catch(function () { return false; });
-    };
+    }
+    play.stop = function () { try { if (a) a.pause(); } catch (e) { /* 무시 */ } };
+    return play;
   })();
 })(window.SL);

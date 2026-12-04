@@ -287,6 +287,9 @@ details.tips ul { padding-left: 1.1rem; margin: .4rem 0 0; font-size: .9rem; }
 .sr-out b.no, .sr-diff .no { color: var(--bad); text-decoration: underline wavy; text-underline-offset: 3px; }
 .sr-score b { font-size: 1.3rem; }
 .sr-diff { line-height: 1.8; }
+.sr-listen { display: inline-block; font-weight: 600; color: var(--brand); animation: srpulse 1.2s ease-in-out infinite; }
+@keyframes srpulse { 50% { opacity: .45; } }
+.sr-out .sr-go { margin-top: 8px; }
 .takes { margin-top: 8px; }
 .takes-h { font-size: .78rem; color: var(--text-2); margin-bottom: 4px; font-weight: 600; }
 

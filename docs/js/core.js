@@ -8,7 +8,7 @@ window.SL = window.SL || {};
   'use strict';
 
   var CONFIG = SL.CONFIG = {
-    APP_VERSION: '1.0.1',
+    APP_VERSION: '1.0.2',
     PROGRAM_START: '2027-01-04',     // UVic 수업 시작일 (D-day)
     PROGRAM_NAME: 'UVic 수업 시작',
     INTERVALS: [1, 3, 7, 14, 30],    // Leitner 상자 1~5 복습 간격(일)

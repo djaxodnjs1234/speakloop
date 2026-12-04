@@ -54,7 +54,7 @@
       SL.Rec.start({ max: opts.maxSec || 6, onLevel: function (v) { meter.style.width = Math.round(v * 100) + '%'; } }).then(function (c) {
         ctl = c; btn.disabled = false; btn.classList.add('on');
         $('[data-lbl]', box).textContent = '녹음 중… 끝나면 누르기';
-        sr = SL.SR.start();
+        sr = SL.SR.separate() ? null : SL.SR.start(c.track);
         c.done.then(function () { if (ctl === c) finish(); });
       }).catch(function () {
         btn.disabled = false;
@@ -66,19 +66,54 @@
       btn.classList.remove('on'); meter.style.width = '0';
       $('[data-lbl]', box).textContent = '다시 녹음';
       c.stop().then(function (r) {
-        last = r;
+        last = r; meter.style.width = '0';
         $('[data-after]', box).hidden = false;
         SL.dayRec(SL.today()).rec++; SL.save();
         if (opts.itemId) SL.Takes.add(opts.itemId, r.blob, { dur: r.dur }).then(showTakes);
         SL.playUrl(r.url);
-        if (sr) sr.stop().then(showSR); else showSR(null);
+        var s0 = sr; sr = null;
+        if (s0) s0.stop().then(function (res) {
+          // 폰에서 녹음과 동시에 들은 게 없으면: 이 기기는 따로 듣기로 바꾸고 한 번 더 말하게 한다
+          if (!res.alts.length && SL.SR.mobile && ['not-allowed', 'network', 'service-not-allowed'].indexOf(res.error) < 0) {
+            SL.SR.setSeparate();
+            srAsk('이 폰은 녹음하는 동안 기계가 같이 들을 수 없어요. 아래 버튼을 누르고 한 번 더 말해 주세요.');
+          } else showSR(res);
+        });
+        else if (SL.SR.supported()) srAsk();
+        else showSR(null);
       });
     }
-    function showSR(res) {
+    var SR_ERR = { 'no-speech': '소리가 안 들렸어요', 'audio-capture': '마이크를 다른 곳에서 쓰고 있어요', 'not-allowed': '마이크 권한이 꺼져 있어요',
+      'network': '인터넷 연결이 필요해요', 'service-not-allowed': '이 브라우저에서는 음성인식을 쓸 수 없어요', 'language-not-supported': '영어 인식을 지원하지 않아요' };
+    /* 녹음과 따로, 기계에게 한 번 더 말하기 (폰용) */
+    function srGo() {
+      var out = $('[data-sr]', box);
+      SL.Sfx.unlock();
+      btn.disabled = true; out.hidden = false;
+      out.innerHTML = '<span class="sr-listen">🤖 듣고 있어요… 지금 말해 보세요</span>';
+      SL.SR.listen(8000).then(function (res) { btn.disabled = false; if (box.isConnected) showSR(res, true); });
+    }
+    function srButton(parent, label) {
+      var b = document.createElement('button');
+      b.className = 'chip-btn sr-go'; b.textContent = label; b.onclick = srGo;
+      parent.appendChild(b);
+    }
+    function srAsk(msg) {
+      var out = $('[data-sr]', box);
+      out.hidden = false;
+      out.innerHTML = msg ? '<p class="muted sm">' + esc(msg) + '</p>' : '';
+      srButton(out, '🤖 기계에게 말해 보기');
+    }
+    function showSR(res, retry) {
       var out = $('[data-sr]', box);
       if (!res) { out.hidden = !SL.SR.available() ? false : true; if (!SL.SR.available()) out.innerHTML = '<span class="muted">이 브라우저는 음성인식이 없어서 직접 비교해 들어 보세요.</span>'; return; }
       out.hidden = false;
-      if (!res.alts.length) { out.innerHTML = '<span class="muted">기계가 알아듣지 못했어요' + (res.error && res.error !== 'no-speech' ? ' (' + esc(res.error) + ')' : '') + '. 조금 더 크게, 또박또박 해 보세요.</span>'; return; }
+      if (!res.alts.length) {
+        var why = res.error ? (SR_ERR[res.error] || res.error) : '';
+        out.innerHTML = '<span class="muted">기계가 알아듣지 못했어요' + (why ? ' — ' + esc(why) : '') + '. 조금 더 크게, 또박또박 해 보세요.</span> ';
+        if (retry && SL.SR.supported()) srButton(out, '🤖 다시 말해 보기');
+        return;
+      }
       var exp = opts.expected || '', top = res.alts[0];
       var target = SL.cleanWord(exp);
       if (exp.split(/\s+/).length <= 2) {
@@ -93,6 +128,7 @@
           '<div class="sr-diff">' + d.map(function (x) { return '<span class="' + (x.ok ? 'ok' : 'no') + '">' + esc(x.w) + '</span>'; }).join(' ') + '</div>' +
           '<div class="muted sm">기계가 들은 말: “' + esc(top) + '”</div>';
       }
+      if (retry && SL.SR.supported()) { out.appendChild(document.createElement('br')); srButton(out, '🤖 다시 말해 보기'); }
     }
     $('[data-mine]', box).onclick = function () { if (last) SL.playUrl(last.url); };
     var ab = $('[data-ab]', box);
