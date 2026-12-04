@@ -1,0 +1,271 @@
+{
+ "id": "2026-12-04",
+ "title": "첫 수업 레벨 테스트: 운동, 바콜로드 연수, 휴가 계획",
+ "summary": "엘라 선생님과의 첫 수업 겸 레벨 테스트로 자기소개(운동, 전공), 영어를 배우는 이유, 바콜로드 어학연수 경험, 휴가와 캐나다 연수 계획을 이야기했어요. 선생님이 바콜로드 근처에 살고 공통 지인 Paolo까지 있어서 대화가 활기차게 이어졌어요. 의사 전달은 잘 됐지만 지난 일을 현재형으로 말하는 습관과 th, v 발음 오류가 두드러졌어요.",
+ "topics": [
+  "자기소개",
+  "운동",
+  "전공·진로",
+  "영어 공부 이유",
+  "필리핀 어학연수",
+  "휴가",
+  "캐나다 연수 계획"
+ ],
+ "corrections": [
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 51,
+   "ref_l": null,
+   "said": "When I choose my major, software engineering, at that time my software job is many, they have many jobs, but now it's diminish that job",
+   "better": "When I chose my major, there were a lot of software jobs, but now there are fewer jobs.",
+   "why": "‘일자리가 많다’는 job is many가 아니라 There are a lot of jobs라고 해요. 과거 이야기라서 choose는 chose로, there are는 there were로 바꾸고, ‘줄었다’는 there are fewer jobs로 간단히 말하면 돼요."
+  },
+  {
+   "type": "expression",
+   "by": "claude",
+   "l": 55,
+   "ref_l": null,
+   "said": "So what can I say your name is la",
+   "better": "Sorry, how do you pronounce your name?",
+   "why": "이름 발음을 물을 때는 How do you pronounce your name? 또는 How do you say your name?이 자연스러워요. 캐나다에서 처음 만나는 사람에게 바로 쓸 수 있는 문장이에요."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 65,
+   "ref_l": null,
+   "said": "I've learned English… when I was elementary school until now.",
+   "better": "I've been learning English since elementary school.",
+   "why": "‘~때부터 지금까지 계속’은 when…until now 대신 since + 시점으로 한 번에 말해요. I've been -ing since …를 통째로 외워 두면 자기소개할 때 자주 써요."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 79,
+   "ref_l": null,
+   "said": "During semester I have many stress.",
+   "better": "During the semester, I have a lot of stress.",
+   "why": "stress는 셀 수 없는 명사라서 many 대신 a lot of를 써요. ‘스트레스를 많이 받는다’는 I'm really stressed out.이라고도 자주 말해요."
+  },
+  {
+   "type": "grammar",
+   "by": "teacher",
+   "l": 203,
+   "ref_l": 206,
+   "said": "The flight, I delayed for three hours, so we delayed.",
+   "better": "The flight was delayed by three hours, so we missed our connection.",
+   "why": "비행기가 ‘지연되다’는 수동태 was delayed예요(I delayed는 ‘내가 지연시켰다’는 뜻). ‘세 시간 지연’은 by three hours, ‘환승편을 놓치다’는 miss our connection이에요. 공항에서 실제로 쓰는 문장이라 통째로 외워 두세요."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 216,
+   "ref_l": null,
+   "said": "This picture have three person and two person is mom and dad",
+   "better": "There are three people in this picture. Two of them are a mom and dad.",
+   "why": "‘~이 있다’는 have가 아니라 There is/are로 말하고, person의 복수형은 people이에요. 270줄 We have some notice in my school website도 There was a notice on my school website.라고 하는 게 맞아요."
+  },
+  {
+   "type": "expression",
+   "by": "claude",
+   "l": 249,
+   "ref_l": null,
+   "said": "My plan is go to Canada, but that trip is not my personal… just we go to with my school activity",
+   "better": "This vacation, I'm planning to go to Canada, but it's not a personal trip. It's a school program.",
+   "why": "계획은 I'm planning to + 동사 또는 I'm going to + 동사로 말해요. 학교에서 보내 주는 연수는 It's a school program이라고 하면 깔끔하니까 캐나다 연수 이야기할 때 그대로 쓰세요."
+  },
+  {
+   "type": "expression",
+   "by": "teacher",
+   "l": 257,
+   "ref_l": 259,
+   "said": "Hard question, but I understand 30% anyway.",
+   "better": "Sorry, I only understood about 30%. Could you rephrase that?",
+   "why": "선생님이 못 알아들으면 언제든 다시 말해 달라고 하라고 하셨어요. Could you rephrase that?이나 Could you say that again more slowly?를 입에 붙여 두면 캐나다에서도 대화가 끊기지 않아요."
+  },
+  {
+   "type": "grammar",
+   "by": "claude",
+   "l": 269,
+   "ref_l": null,
+   "said": "I plan to go to Canada is maybe two months ago.",
+   "better": "I decided to go to Canada about two months ago.",
+   "why": "결정한 시점이 두 달 전이니까 과거형 I decided to …로 말하고, ‘대략’은 maybe보다 about이 자연스러워요. 선생님은 언제 가는지를 물었으니 I'm going in January.도 덧붙이면 좋아요."
+  },
+  {
+   "type": "grammar",
+   "by": "teacher",
+   "l": 279,
+   "ref_l": 280,
+   "said": "You live in Philippines?",
+   "better": "Do you live in the Philippines?",
+   "why": "Philippines는 여러 섬이 모인 복수형 나라 이름이라서 the US, the UK처럼 항상 the Philippines라고 해요. 110, 254, 271줄에서도 the가 빠졌어요."
+  },
+  {
+   "type": "expression",
+   "by": "claude",
+   "l": 314,
+   "ref_l": null,
+   "said": "One employee just care care us so we take their car",
+   "better": "One of the employees took care of us and gave us a ride.",
+   "why": "‘돌봐 주다’는 take care of, ‘차로 태워 주다’는 give someone a ride예요. 지난 일이니까 took, gave처럼 과거형을 써야 하는데, 이번 수업에서는 지난 이야기 대부분을 현재형으로 말했어요."
+  },
+  {
+   "type": "vocab",
+   "by": "teacher",
+   "l": 319,
+   "ref_l": 321,
+   "said": "I buy some secondhand clothes.",
+   "better": "I went thrifting and bought some secondhand clothes.",
+   "why": "중고 옷 가게에서 쇼핑하는 것을 thrifting(go thrifting)이라고 해요. 지난 일이니까 buy가 아니라 bought를 써요."
+  },
+  {
+   "type": "grammar",
+   "by": "teacher",
+   "l": 366,
+   "ref_l": 367,
+   "said": "All is Korean students.",
+   "better": "All of your students are Korean.",
+   "why": "‘모두 ~이다’는 All of your students are …라고 하거나, 선생님처럼 Everybody is Korean.이라고 말해요."
+  },
+  {
+   "type": "vocab",
+   "by": "teacher",
+   "l": 396,
+   "ref_l": 397,
+   "said": "So that teacher made this name, Sean.",
+   "better": "That teacher gave me the name Sean.",
+   "why": "이름을 ‘지어 주다’는 make가 아니라 give someone a name이에요. 선생님도 바로 teachers just give you names라고 받아 주셨어요."
+  },
+  {
+   "type": "vocab",
+   "by": "teacher",
+   "l": 403,
+   "ref_l": 404,
+   "said": "You can say me Sean.",
+   "better": "You can call me Sean.",
+   "why": "‘~라고 불러 주세요’는 say me가 아니라 call me …예요. 캐나다에서 처음 인사할 때 My name is Taewon, but you can call me Sean.처럼 그대로 쓰세요."
+  }
+ ],
+ "pronunciation": [
+  {
+   "word": "circle",
+   "p": "ER",
+   "by": "teacher",
+   "l": 141,
+   "note": "‘soccer’로 전사됐고 선생님이 one more time으로 되물으신 단어예요. 144줄에서 선생님이 circle로 확인하셨어요. ir은 혀를 뒤로 말아 /ɝ/로 길게 내서 ‘써클’보다 ‘서r클’에 가깝게 발음해요."
+  },
+  {
+   "word": "near",
+   "p": "",
+   "by": "asr",
+   "l": 286,
+   "note": "‘dear’로 전사됨. 아마 near(앞에서 선생님이 near라고 하심). 단어 첫 n이 약해지면 d처럼 들리니까 코로 충분히 소리를 내면서 n을 시작해 보세요."
+  },
+  {
+   "word": "correct",
+   "p": "R_L",
+   "by": "asr",
+   "l": 137,
+   "note": "‘collect’로 전사됨. 아마 correct(‘영어를 교정하러’). r은 혀끝이 어디에도 닿지 않게 살짝 뒤로 당기고, l은 혀끝을 윗잇몸에 붙여요. R_L 오류율은 26%이고 running, remember가 각 4번 걸렸어요."
+  },
+  {
+   "word": "that",
+   "p": "DH",
+   "by": "model",
+   "l": 51,
+   "note": "DH 오류율이 70%로 가장 높은 패턴이에요(the, that 각 10번). th(ð)는 혀를 윗니와 아랫니 사이에 두고 성대를 울리는 소리라서 ‘댓’(d)이 되면 안 돼요. 짧은 the, that부터 혀 위치를 의식해 보세요."
+  },
+  {
+   "word": "three",
+   "p": "TH",
+   "by": "model",
+   "l": 341,
+   "note": "TH 오류율 57%, three가 4번 걸렸어요. 혀끝을 이 사이에 살짝 물고 바람만 내보내야 ‘쓰리’(s)가 되지 않아요. three times a week로 연습해 보세요."
+  },
+  {
+   "word": "have",
+   "p": "V_B",
+   "by": "model",
+   "l": 270,
+   "note": "have가 8번 걸렸어요. v는 윗니를 아랫입술에 대고 떨리게 내는 소리라서 두 입술이 붙는 ‘해브’(b)가 되면 안 돼요. very도 같은 패턴이에요."
+  },
+  {
+   "word": "Philippines",
+   "p": "F_P",
+   "by": "model",
+   "l": 271,
+   "note": "5번 걸렸어요. f는 윗니를 아랫입술에 대고 바람을 내는 소리라서 ‘필리핀’의 ㅍ(p)이 아니라 /ˈfɪlɪpiːnz/에 가까워요. 이 선생님과 자주 쓸 단어라 꼭 잡아 두세요."
+  }
+ ],
+ "expressions": [
+  {
+   "en": "When did you get into ~?",
+   "ko": "언제 ~을 시작하게(~에 빠지게) 됐어요?",
+   "l": 31
+  },
+  {
+   "en": "pursue engineering",
+   "ko": "공학을 진로로 삼다(추구하다)",
+   "l": 41
+  },
+  {
+   "en": "It's a refreshing feeling.",
+   "ko": "신선하고 기분 좋은 느낌이에요 (fresh보다 자연스러움)",
+   "l": 74
+  },
+  {
+   "en": "go on vacation",
+   "ko": "휴가를 가다 (on vacation: 휴가 중)",
+   "l": 100
+  },
+  {
+   "en": "If I had more time off, I'd travel around Europe by train.",
+   "ko": "쉬는 시간이 더 있다면 기차로 유럽을 여행할 텐데",
+   "l": 185
+  },
+  {
+   "en": "one of my memorable trips",
+   "ko": "기억에 남는 여행 중 하나",
+   "l": 222
+  },
+  {
+   "en": "plan things ahead",
+   "ko": "미리 계획을 세우다",
+   "l": 247
+  },
+  {
+   "en": "It's an hour away from ~.",
+   "ko": "~에서 한 시간 거리예요",
+   "l": 290
+  },
+  {
+   "en": "It gets really bad when it rains. Some areas flood.",
+   "ko": "비가 오면 정말 심해져요. 일부 지역은 침수돼요",
+   "l": 315
+  },
+  {
+   "en": "Take your time.",
+   "ko": "천천히 하세요, 서두르지 않아도 돼요",
+   "l": 342
+  }
+ ],
+ "strengths": [
+  "선생님이 you're able to converse English well이라고 할 만큼 의사 전달이 잘 됐고, 레벨 테스트인데도 발화 비율이 42%일 정도로 적극적이었어요.",
+  "바콜로드 연수, 비 오는 날 SM몰에 갇힌 일처럼 자기 경험을 짧게 끝내지 않고 길게 이어서 이야기했어요.",
+  "선생님 이름 발음, 필리핀의 MBTI, 바콜로드 학생을 만나 봤는지 등 먼저 질문을 던져서 대화를 이끌었어요."
+ ],
+ "next_focus": [
+  "지난 일을 현재형으로 말하는 습관(I buy, I go, I choose)을 고쳐서 bought, went, chose처럼 과거형으로 말하기.",
+  "‘~이 있다’는 have 대신 There is/are로 말하고, the Philippines처럼 관사 the 챙기기.",
+  "th(the, that, three)와 v(have, very) 발음 잡기. 캐나다 출발이 한 달 남았으니 You can call me Sean. 같은 첫 만남 문장부터 정확한 발음으로 입에 붙이기."
+ ],
+ "ask_teacher": [
+  "Could you check my pronunciation of 'the', 'that', and 'three'? (th 발음 오류가 가장 많았어요. 혀 위치 확인 부탁)",
+  "Could you listen to me say 'have' and 'very'? I think my v sounds like b. (v가 b처럼 들리는지 확인 부탁)",
+  "When I tell a story about the past, could you stop me if I use the present tense? (지난 이야기를 현재형으로 말하면 바로 고쳐 달라는 부탁)",
+  "What's the difference between 'I've learned English' and 'I've been learning English'? (현재완료와 현재완료진행의 차이 질문)",
+  "I'm going to study English in Canada next month. Can we practice small talk for meeting new people? (캐나다 연수 대비 스몰토크 연습 요청)"
+ ]
+}
