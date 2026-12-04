@@ -62,6 +62,23 @@ def decide_me(lid: str, samples, dsegs, words, override: int | None) -> tuple[in
     return me, "guess(확인 필요)"
 
 
+def confirm_me(lid: str) -> None:
+    """자동으로 고른 '나'가 맞다고 확인(스튜디오): 다시 처리하지 않고 목소리 프로필만 저장하고 수동 확정으로 표시."""
+    wd = work_dir(lid)
+    meta = read_json(wd / "meta.json", {}) or {}
+    if "me" not in meta or not (wd / "speakers.npz").exists():
+        raise SystemExit(f"{lid}: 처리 기록이 없습니다")
+    me = int(meta["me"])
+    z = np.load(wd / "speakers.npz")
+    D.save_me_profile(z[str(me)])
+    for k in z.files:
+        if int(k) != me:
+            D.save_teacher_profile(z[k])
+    meta["me_how"] = "manual"
+    write_json(wd / "meta.json", meta, pretty=True)
+    log(f"{lid}: 나 = 화자 {me} 확인, 목소리 프로필 저장")
+
+
 def rebuild_profiles() -> None:
     """work/*/speakers.npz 와 meta.json 의 '나' 지정으로 내·선생님 목소리 프로필을 새로 만듦."""
     from common import PROFILE, WORK
@@ -175,6 +192,7 @@ def main() -> None:
     ap.add_argument("files", nargs="*")
     ap.add_argument("--ids", nargs="*", default=[])
     ap.add_argument("--set-me", nargs=2, metavar=("LESSON", "SPEAKER"))
+    ap.add_argument("--confirm-me", metavar="LESSON", help="자동으로 고른 '나'가 맞다고 확인 (프로필만 저장)")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--no-pron", action="store_true")
     ap.add_argument("--redo-pron", action="store_true")
@@ -182,6 +200,9 @@ def main() -> None:
     args = ap.parse_args()
     if args.rebuild_profiles:
         rebuild_profiles()
+    if args.confirm_me:
+        confirm_me(args.confirm_me)
+        return
 
     jobs: list[tuple[str, Path | None]] = []
     if args.set_me:

@@ -1,6 +1,6 @@
 /* =========================================================
    SpeakLoop — app.js : 화면 전환(해시 라우터)과 화면들
-   #/home · #/welcome(처음 안내) · #/lessons · #/lesson/<id>[/<줄>|/report|/pron] · #/practice · #/sounds · #/sound/<패턴> · #/stats
+   #/home · #/welcome(처음 안내) · #/add(수업 추가, 내 PC) · #/lessons · #/lesson/<id>[/<줄>|/report|/pron] · #/practice · #/sounds · #/sound/<패턴> · #/stats
    ========================================================= */
 (function (SL) {
   'use strict';
@@ -46,7 +46,7 @@
       view.innerHTML =
         '<header class="hero">' +
           '<div class="brand"><img class="logo-img" src="icons/icon-192.png" alt=""> SpeakLoop</div>' +
-          '<div class="dday">' + esc(SL.CONFIG.PROGRAM_NAME) + ' <b>' + dday() + '</b></div>' +
+          '<div class="dday">' + (SL.local ? '<span class="pc-badge">💻 내 PC</span> ' : '') + esc(SL.CONFIG.PROGRAM_NAME) + ' <b>' + dday() + '</b></div>' +
         '</header>' +
         (welcome ? welcomeCard(lessons) : '') +
         '<section class="card today">' +
@@ -102,7 +102,8 @@
   function lessons() {
     tab('lessons');
     SL.data.lessons().then(function (ls) {
-      view.innerHTML = '<header class="page-h"><h1>수업</h1><p class="muted">필리핀 선생님과의 화상 수업 ' + ls.length + '개</p></header>' +
+      view.innerHTML = '<header class="page-h"><h1>수업</h1><a class="btn sm' + (SL.local ? ' primary' : '') + '" href="#/add">＋ 수업 추가</a>' +
+        '<p class="muted">필리핀 선생님과의 화상 수업 ' + ls.length + '개</p></header>' +
         (ls.length ? '<section class="card list">' + ls.map(lessonRow).join('') + '</section>' : emptyLessons());
     });
   }
@@ -301,6 +302,7 @@
         if (parts[2] === 'report' || parts[2] === 'pron') return SL.Player.open(view, parts[1], { line: null, pane: parts[2] });
         return SL.Player.open(view, parts[1], { line: parts[2] != null ? +parts[2] : null, pane: parts[2] != null ? 'script' : null });
       case 'welcome': return home(true);
+      case 'add': tab('lessons'); return SL.StudioUI.addScreen(view);
       case 'practice': return practice(parts.slice(1).join('/'));
       case 'sounds': return sounds();
       case 'sound': return sound(parts[1]);
@@ -312,7 +314,7 @@
   $('#sheet-backdrop').addEventListener('click', SL.closeSheet);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') SL.closeSheet(); });
   document.addEventListener('pointerdown', function () { SL.Sfx.unlock(); }, { once: true });
-  route();
+  SL.localReady.then(route);  // 내 PC 모드인지 확인한 뒤 첫 화면
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
 })(window.SL);

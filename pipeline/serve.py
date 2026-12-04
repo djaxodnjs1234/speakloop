@@ -23,6 +23,18 @@ class Handler(SimpleHTTPRequestHandler):
     def log_message(self, fmt, *args):  # 조용히
         pass
 
+    def do_GET(self):
+        # 일반 미리 보기: 웹앱의 '내 PC 모드' 확인에 아니라고 답한다 (콘솔 404 방지). 스튜디오는 studio.py
+        if self.path.split("?")[0] == "/api/ping":
+            body = b'{"ok": true, "app": "speakloop-preview"}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        return super().do_GET()
+
     def send_head(self):
         rng = self.headers.get("Range")
         path = self.translate_path(self.path)

@@ -8,7 +8,12 @@
   - 중간 결과는 `work/<날짜>/`에 캐시한다: whisper.json, diar.json, meta.json(나=화자 번호), speakers.npz
   - `--force`를 주면 다시 만든다.
 - `docs/`: GitHub Pages로 나가는 정적 웹앱. 빌드·프레임워크가 없고 전역 `window.SL`을 쓴다.
-  - 스크립트 순서: patterns.js → core → voice → recorder → practice → player → app
+  - 스크립트 순서: patterns.js → core → voice → recorder → practice → player → studio → app
+- **내 PC 모드(스튜디오)**: `pipeline/studio.py`가 127.0.0.1:8765에서 `docs/`와 `/api/*`를 함께 연다.
+  - 프런트는 호스트가 localhost/127.0.0.1일 때만 `api/ping`으로 확인해 `SL.local=true`로 켠다(`SL.localReady`).
+  - 켜지면 `#/add` 업로드(끌어다 놓기 → process.py → 화자 확인 → `claude -p`로 analyze-lesson → validate → commit/push)와 연습 녹음 발음 채점(`pipeline/scoring.py`, `/api/score`)이 열린다.
+  - 그 밖(GitHub Pages, 폰)에서는 같은 자리에 `SL.StudioUI.lock()` 안내를 보인다.
+  - Host·Origin 검사로 localhost 밖 요청은 403으로 막는다. 시험할 때는 `--no-push --no-report`를 쓴다.
 - 발음 패턴 id는 두 곳에 있고 서로 같아야 한다.
   - `pipeline/patterns.py`: 판정 규칙과 패턴별 기준값 `THRESH`
   - `docs/data/patterns.js`: 화면용 설명

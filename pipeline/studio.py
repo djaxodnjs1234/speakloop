@@ -1,0 +1,415 @@
+"""SpeakLoop 스튜디오 — 내 PC(Mac) 전용 모드.
+
+    uv run pipeline/studio.py          (또는 'SpeakLoop 스튜디오.command' 더블클릭)
+    → http://localhost:8765 이 열린다. 이 창에서만 되는 것:
+      · 수업 녹음 올리기(끌어다 놓기) → 받아 적기·화자 구분·발음 분석 → Claude Code 리포트 → GitHub에 올리기
+      · 연습 녹음 발음 정밀 분석 (음소 단위, 입 모양 안내)
+    공개 사이트(GitHub Pages)와 폰에서는 같은 화면이 '내 PC에서만'으로 잠겨 보인다.
+
+보안: 127.0.0.1 에만 열고, Host·Origin 이 localhost 가 아니면 거절한다(다른 사이트가 몰래 부르지 못하게).
+비용: 0원 — 로컬 모델 + 이미 쓰고 있는 Claude Code(claude -p).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import traceback
+import uuid
+import webbrowser
+from collections import deque
+from datetime import date
+from functools import partial
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+from common import DATA, DOCS, LESSONS, RECS, ROOT, WORK, log, read_json
+from serve import Handler as StaticHandler
+
+PORT = 8765
+AUDIO_EXT = {".mp3", ".m4a", ".wav", ".aac", ".ogg", ".opus", ".flac", ".webm", ".mp4", ".mov", ".3gp", ".amr"}
+MAX_UPLOAD = 600 * 1024 * 1024
+CLAUDE_TIMEOUT = 25 * 60
+
+STEPS = [("process", "받아 적기 · 화자 구분 · 발음 분석"), ("speaker", "나 / 선생님 확인"),
+         ("report", "교정 리포트 쓰기 (Claude Code)"), ("deploy", "사이트에 올리기")]
+
+OPTS = argparse.Namespace(push=True, report=True)
+SCORER = None  # scoring.Scorer (배경에서 불러옴)
+SCORER_DONE = threading.Event()
+
+
+# ---------------------------------------------------------------- 작업(수업 추가)
+class Job:
+    def __init__(self, lid: str, path: Path, name: str, force: bool):
+        self.id = uuid.uuid4().hex[:10]
+        self.lid, self.path, self.name, self.force = lid, path, name, force
+        self.status = "queued"          # queued | running | need_speaker | done | error
+        self.step = None
+        self.done_steps: list[str] = []
+        self.log: deque[str] = deque(maxlen=60)
+        self.error = None
+        self.speaker = None             # 확인용 샘플
+        self.answer = None              # 'keep' | 'swap'
+        self.answered = threading.Event()
+        self.result = None
+        self.created = time.time()
+
+    def view(self) -> dict:
+        return {"id": self.id, "lid": self.lid, "name": self.name, "status": self.status, "step": self.step,
+                "done": self.done_steps, "steps": [{"id": k, "label": v} for k, v in STEPS],
+                "log": list(self.log)[-8:], "error": self.error, "speaker": self.speaker, "result": self.result}
+
+
+JOBS: dict[str, Job] = {}
+QUEUE: deque[Job] = deque()
+QLOCK = threading.Condition()
+
+
+def run_logged(job: Job, cmd: list[str], timeout: int | None = None) -> int:
+    """하위 프로세스를 돌리며 출력 줄을 작업 로그로 모은다."""
+    job.log.append("$ " + " ".join(cmd[:4]) + (" …" if len(cmd) > 4 else ""))
+    p = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    t0 = time.time()
+    assert p.stdout is not None
+    for line in p.stdout:
+        line = line.rstrip()
+        if line and not line.startswith(("Loading weights", "Warning: You are sending")):
+            job.log.append(re.sub(r"^\[\s*[\d.]+s\]\s*", "", line)[:200])
+        if timeout and time.time() - t0 > timeout:
+            p.kill()
+            job.log.append("시간 초과로 멈춤")
+            return -1
+    return p.wait()
+
+
+def speaker_samples(lid: str) -> dict | None:
+    """화자 판정이 불확실하면 확인용 샘플(나/선생님 문장 3개씩)을 만든다. 확실하면 None."""
+    meta = read_json(WORK / lid / "meta.json", {}) or {}
+    how = str(meta.get("me_how", ""))
+    sure = how == "manual" or (how.startswith("profile(margin=") and float(how[15:-1]) >= 0.1)
+    if sure:
+        return None
+    tr = read_json(LESSONS / lid / "transcript.json")
+    if not tr:
+        return None
+    def pick(sp):
+        ls = [l for l in tr["lines"] if l["sp"] == sp and len(l["w"]) >= 6]
+        return [{"text": l["text"], "s": l["s"], "e": l["e"]} for l in ls[:3]]
+    return {"how": how, "me": pick("me"), "t": pick("t")}
+
+
+def other_speaker(lid: str, me: int) -> int | None:
+    npz = WORK / lid / "speakers.npz"
+    if not npz.exists():
+        return None
+    import numpy as np
+    z = np.load(npz)
+    ks = [int(k) for k in z.files if int(k) != me]
+    return ks[0] if ks else None
+
+
+def bump_version() -> None:
+    sw = DOCS / "sw.js"
+    s = sw.read_text(encoding="utf-8")
+    today = date.today().strftime("%Y%m%d")
+    m = re.search(r"var VERSION = 'speakloop-v([\d.]+)-(\d{8})(?:-(\d+))?';", s)
+    if not m:
+        return
+    n = int(m.group(3) or 1) + 1 if m.group(2) == today else None
+    new = f"var VERSION = 'speakloop-v{m.group(1)}-{today}{'-' + str(n) if n else ''}';"
+    sw.write_text(s.replace(m.group(0), new), encoding="utf-8")
+
+
+def lesson_summary(lid: str) -> dict | None:
+    for l in read_json(DATA / "lessons.json", []) or []:
+        if l.get("id") == lid:
+            return l
+    return None
+
+
+def run_job(job: Job) -> None:
+    job.status = "running"
+    lid = job.lid
+    # 1. 처리
+    if "process" not in job.done_steps:
+        job.step = "process"
+        cmd = ["uv", "run", "pipeline/process.py", "--ids", lid] + (["--force"] if job.force else [])
+        if run_logged(job, cmd) != 0 or not (LESSONS / lid / "transcript.json").exists():
+            raise RuntimeError("녹음 처리에 실패했어요. 아래 기록을 확인해 주세요.")
+        job.done_steps.append("process")
+    # 2. 화자 확인 (불확실할 때만 묻는다)
+    if "speaker" not in job.done_steps:
+        job.step = "speaker"
+        sm = speaker_samples(lid)
+        if sm:
+            job.speaker = sm
+            job.status = "need_speaker"
+            job.answered.clear()
+            job.answered.wait()
+            job.status = "running"
+            if job.answer == "swap":
+                me = (read_json(WORK / lid / "meta.json", {}) or {}).get("me")
+                other = other_speaker(lid, int(me)) if me is not None else None
+                if other is None:
+                    raise RuntimeError("다른 화자를 찾지 못했어요.")
+                if run_logged(job, ["uv", "run", "pipeline/process.py", "--set-me", lid, str(other)]) != 0:
+                    raise RuntimeError("화자를 바꿔 다시 처리하지 못했어요.")
+            elif run_logged(job, ["uv", "run", "pipeline/process.py", "--confirm-me", lid]) != 0:
+                raise RuntimeError("화자 확정 저장에 실패했어요.")  # 맞다고 확인 → 프로필만 저장
+            job.speaker = None
+        job.done_steps.append("speaker")
+    # 3. 리포트 (Claude Code, 구독 안에서 — 추가 비용 없음)
+    if "report" not in job.done_steps:
+        job.step = "report"
+        if OPTS.report:
+            prompt = (f"`.claude/commands/analyze-lesson.md` 를 읽고 그 절차를 그대로 따라 수업 {lid} 의 교정 리포트"
+                      f"(docs/data/lessons/{lid}/analysis.json)를 작성해. $ARGUMENTS 는 {lid} 이다. "
+                      "검사(validate.py)를 통과할 때까지 고친 뒤, 마지막에 한국어로 한두 줄 요약만 출력해.")
+            cmd = ["claude", "-p", prompt, "--permission-mode", "acceptEdits", "--no-session-persistence",
+                   "--allowedTools", "Read", "Write", "Edit", "Glob", "Grep",
+                   f"Bash(uv run pipeline/dump.py:*)", f"Bash(uv run pipeline/validate.py:*)"]
+            rc = run_logged(job, cmd, timeout=CLAUDE_TIMEOUT)
+            if run_logged(job, ["uv", "run", "pipeline/validate.py", lid]) != 0:
+                if rc != 0 and any(k in " ".join(job.log).lower() for k in ("login", "auth", "sign-in", "credit", "limit")):
+                    raise RuntimeError("Claude Code가 리포트를 쓰지 못했어요(로그인 만료나 사용량 한도). 터미널에서 "
+                                       "'claude auth login' 을 한 뒤, 또는 잠시 후 '다시 시도'를 눌러 주세요.")
+                raise RuntimeError("리포트 검사를 통과하지 못했어요. '다시 시도'를 누르면 리포트부터 다시 써요.")
+        else:
+            job.log.append("(리포트 단계 건너뜀)")
+        job.done_steps.append("report")
+    # 4. 배포
+    if "deploy" not in job.done_steps:
+        job.step = "deploy"
+        if OPTS.push:
+            bump_version()
+            run_logged(job, ["git", "add", "docs/data", "docs/media", "docs/sw.js"])
+            if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=ROOT).returncode != 0:
+                msg = f"수업 추가: {lid}\n\nSpeakLoop 스튜디오에서 올림"
+                if run_logged(job, ["git", "commit", "-q", "-m", msg]) != 0:
+                    raise RuntimeError("커밋에 실패했어요.")
+                if run_logged(job, ["git", "push", "-q", "origin", "HEAD"]) != 0:
+                    raise RuntimeError("GitHub에 올리지 못했어요(인터넷 확인). 내 PC에는 추가돼 있어요. '다시 시도'를 눌러 주세요.")
+            job.log.append("GitHub Pages 반영까지 1~2분 걸려요")
+        else:
+            job.log.append("(올리기 단계 건너뜀)")
+        job.done_steps.append("deploy")
+    job.step = None
+    job.status = "done"
+    job.result = lesson_summary(lid)
+
+
+def worker() -> None:
+    while True:
+        with QLOCK:
+            while not QUEUE:
+                QLOCK.wait()
+            job = QUEUE.popleft()
+        try:
+            run_job(job)
+        except Exception as e:  # noqa: BLE001
+            job.status = "error"
+            job.error = str(e) if isinstance(e, RuntimeError) else f"예상치 못한 오류: {e}"
+            job.log.append(traceback.format_exc().splitlines()[-1][:200])
+
+
+def enqueue(job: Job) -> None:
+    JOBS[job.id] = job
+    with QLOCK:
+        QUEUE.append(job)
+        QLOCK.notify()
+
+
+# ---------------------------------------------------------------- HTTP
+class Handler(StaticHandler):
+    def _local_only(self) -> bool:
+        host = (self.headers.get("Host") or "").split(":")[0]
+        origin = self.headers.get("Origin")
+        ok_host = host in ("localhost", "127.0.0.1")
+        ok_origin = origin is None or re.match(r"^http://(localhost|127\.0\.0\.1)(:\d+)?$", origin)
+        if not (ok_host and ok_origin):
+            self.send_error(403)
+            return False
+        return True
+
+    def _json(self, obj, code: int = 200) -> None:
+        body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _body(self, limit: int) -> bytes | None:
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0 or n > limit:
+            self._json({"error": "파일이 없거나 너무 커요"}, 413)
+            return None
+        chunks, left = [], n
+        while left > 0:
+            c = self.rfile.read(min(1 << 20, left))
+            if not c:
+                break
+            chunks.append(c)
+            left -= len(c)
+        return b"".join(chunks)
+
+    def do_GET(self):
+        if not self.path.startswith("/api/"):
+            return super().do_GET()
+        if not self._local_only():
+            return
+        u = urlparse(self.path)
+        if u.path == "/api/ping":
+            return self._json({"ok": True, "app": "speakloop-studio", "scorer": bool(SCORER and SCORER.model)})
+        if u.path == "/api/check":
+            return self._check({k: v[0] for k, v in parse_qs(u.query).items()})
+        if u.path == "/api/jobs":
+            js = sorted(JOBS.values(), key=lambda j: j.created, reverse=True)[:20]
+            return self._json({"jobs": [j.view() for j in js]})
+        self._json({"error": "없는 주소"}, 404)
+
+    def do_POST(self):
+        if not self._local_only():
+            return
+        u = urlparse(self.path)
+        q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        try:
+            if u.path == "/api/score":
+                return self._score(q)
+            if u.path == "/api/upload":
+                return self._upload(q)
+            m = re.match(r"^/api/jobs/(\w+)/(speaker|retry)$", u.path)
+            if m and m.group(1) in JOBS:
+                return self._job_action(JOBS[m.group(1)], m.group(2))
+            self._json({"error": "없는 주소"}, 404)
+        except Exception as e:  # noqa: BLE001
+            log(traceback.format_exc())
+            self._json({"error": f"서버 오류: {e}"}, 500)
+
+    def _score(self, q):
+        blob = self._body(20 * 1024 * 1024)
+        if blob is None:
+            return
+        text = (q.get("text") or "").strip()
+        mime = q.get("type", "")
+        suffix = ".mp4" if "mp4" in mime else ".ogg" if "ogg" in mime else ".webm"
+        SCORER_DONE.wait(120)  # 켜자마자 부르면 모델을 다 불러올 때까지 기다림
+        if SCORER is None:
+            return self._json({"ok": False, "reason": "model"})
+        self._json(SCORER.score(blob, text, suffix))
+
+    @staticmethod
+    def _resolve(q) -> tuple[str | None, str | None, dict]:
+        """파일 이름·날짜로 수업 id 결정. 반환: (lid, 오류코드, 추가정보)"""
+        name = Path(unquote(q.get("name") or "")).name
+        ext = Path(name).suffix.lower()
+        if ext not in AUDIO_EXT:
+            return None, "not_audio", {"ext": ext}
+        lid = q.get("date") or ""
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", lid):
+            m = re.search(r"(20\d{2})[-_.]?(\d{2})[-_.]?(\d{2})", name)
+            if not m:
+                return None, "need_date", {}
+            lid = f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
+        if any(j.lid == lid and j.status in ("queued", "running", "need_speaker") for j in JOBS.values()):
+            return lid, "busy", {}
+        exists = (LESSONS / lid / "transcript.json").exists() or any(RECS.glob(f"{lid}.*"))
+        if exists and q.get("overwrite") != "1":
+            return lid, "exists", {}
+        return lid, None, {}
+
+    def _check(self, q):
+        lid, err, extra = self._resolve(q)
+        self._json({"lid": lid, "error": err, **extra})
+
+    def _upload(self, q):
+        lid, err, extra = self._resolve(q)
+        if err:
+            n = int(self.headers.get("Content-Length") or 0)
+            while n > 0:  # 보낸 몸통은 읽어서 버림 (연결이 끊기지 않게)
+                c = self.rfile.read(min(1 << 20, n))
+                if not c:
+                    break
+                n -= len(c)
+            return self._json({"lid": lid, "error": err, **extra}, 409)
+        name = Path(unquote(q.get("name") or "")).name
+        ext = Path(name).suffix.lower()
+        force = q.get("overwrite") == "1"
+        blob = self._body(MAX_UPLOAD)
+        if blob is None:
+            return
+        RECS.mkdir(exist_ok=True)
+        if force:
+            for old in RECS.glob(f"{lid}.*"):
+                old.unlink()
+        dst = RECS / f"{lid}{ext}"
+        dst.write_bytes(blob)
+        job = Job(lid, dst, name, force=force)
+        enqueue(job)
+        self._json({"job": job.id, "lid": lid})
+
+    def _job_action(self, job: Job, action: str):
+        if action == "speaker":
+            if job.status != "need_speaker":
+                return self._json({"error": "지금은 확인할 게 없어요"}, 409)
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n) or b"{}") if n else {}
+            job.answer = "swap" if body.get("swap") else "keep"
+            job.answered.set()
+            return self._json({"ok": True})
+        if action == "retry":
+            if job.status != "error":
+                return self._json({"error": "다시 할 게 없어요"}, 409)
+            job.status, job.error = "queued", None
+            with QLOCK:
+                QUEUE.append(job)
+                QLOCK.notify()
+            return self._json({"ok": True})
+
+
+def load_scorer() -> None:
+    global SCORER
+    try:
+        from scoring import Scorer
+        s = Scorer()
+        s.load()
+        SCORER = s
+    except Exception:  # noqa: BLE001
+        log("발음 채점 모델을 불러오지 못했어요:\n" + traceback.format_exc())
+    finally:
+        SCORER_DONE.set()
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="SpeakLoop 스튜디오 (내 PC 모드)")
+    ap.add_argument("--port", type=int, default=PORT)
+    ap.add_argument("--no-push", dest="push", action="store_false", help="GitHub에 올리지 않음 (시험용)")
+    ap.add_argument("--no-report", dest="report", action="store_false", help="Claude 리포트를 건너뜀 (시험용)")
+    ap.add_argument("--no-browser", dest="browser", action="store_false")
+    a = ap.parse_args()
+    OPTS.push, OPTS.report = a.push, a.report
+    if shutil.which("claude") is None and a.report:
+        log("⚠️ claude 명령을 찾지 못했어요. 리포트 단계가 실패할 수 있어요.")
+    threading.Thread(target=worker, daemon=True).start()
+    threading.Thread(target=load_scorer, daemon=True).start()
+    ThreadingHTTPServer.daemon_threads = True
+    srv = ThreadingHTTPServer(("127.0.0.1", a.port), partial(Handler, directory=str(DOCS)))
+    url = f"http://localhost:{a.port}/"
+    print(f"\n  SpeakLoop 스튜디오: {url}\n  (끝내려면 이 창을 닫거나 Ctrl+C)\n", flush=True)
+    if a.browser:
+        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    sys.exit(main())

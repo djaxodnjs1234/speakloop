@@ -8,7 +8,7 @@ window.SL = window.SL || {};
   'use strict';
 
   var CONFIG = SL.CONFIG = {
-    APP_VERSION: '1.0.2',
+    APP_VERSION: '1.1.0',
     PROGRAM_START: '2027-01-04',     // UVic 수업 시작일 (D-day)
     PROGRAM_NAME: 'UVic 수업 시작',
     INTERVALS: [1, 3, 7, 14, 30],    // Leitner 상자 1~5 복습 간격(일)
@@ -170,8 +170,22 @@ window.SL = window.SL || {};
     deck: function () { return getJSON('data/deck.json').then(function (d) { return d.items || []; }).catch(function () { return []; }); },
     transcript: function (id) { return getJSON('data/lessons/' + id + '/transcript.json'); },
     pron: function (id) { return getJSON('data/lessons/' + id + '/pron.json').catch(function () { return null; }); },
-    analysis: function (id) { return getJSON('data/lessons/' + id + '/analysis.json').catch(function () { return null; }); }
+    analysis: function (id) { return getJSON('data/lessons/' + id + '/analysis.json').catch(function () { return null; }); },
+    reset: function () { cache = {}; }  // 스튜디오에서 새 수업을 추가한 뒤 다시 읽기
   };
+
+  /* ---------- 내 PC 모드 (SpeakLoop 스튜디오) ----------
+     Mac에서 pipeline/studio.py 로 연 창(localhost)에서만 업로드·발음 정밀 분석을 켠다.
+     공개 사이트(GitHub Pages)와 폰에서는 같은 화면을 '내 PC에서만'으로 잠가 보여 준다. */
+  SL.local = false;
+  SL.localReady = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+    ? fetch('api/ping', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { SL.local = !!(j && j.app === 'speakloop-studio'); }).catch(function () { /* 그냥 미리보기 서버 */ })
+    : Promise.resolve()
+  ).then(function () {
+    document.documentElement.classList.toggle('pc-mode', SL.local);
+    if (SL.local) document.title = 'SpeakLoop 스튜디오';
+  });
   SL.PATTERNS = window.PATTERNS || [];
   SL.PAT = {}; SL.PATTERNS.forEach(function (p) { SL.PAT[p.id] = p; });
   SL.patName = function (id) { return (SL.PAT[id] && SL.PAT[id].name) || id; };

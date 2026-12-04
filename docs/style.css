@@ -315,3 +315,68 @@ details.tips ul { padding-left: 1.1rem; margin: .4rem 0 0; font-size: .9rem; }
 .shadow-text.hidden-text { color: transparent; text-shadow: 0 0 10px rgba(120,120,140,.6); }
 .dict-in { width: 100%; font: inherit; font-size: 1.05rem; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); margin: 8px 0; }
 .dict-out { margin-top: 10px; }
+
+/* =========================================================
+   내 PC 모드 (SpeakLoop 스튜디오) — 수업 추가 · 발음 정밀 분석
+   ========================================================= */
+.btn.sm { padding: 7px 12px; font-size: .88rem; border-radius: 10px; }
+.pc-badge { display: inline-block; font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--good-soft); color: var(--good); vertical-align: middle; white-space: nowrap; }
+.pc-badge.off { background: var(--surface-2); color: var(--text-2); }
+.pc-lock { margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--line); background: var(--surface-2); }
+.pc-lock-h { font-weight: 700; font-size: .92rem; color: var(--text-2); }
+.pc-lock p { margin: 4px 0 0; }
+.sec-h { margin: 18px 4px 8px; }
+.good-txt { color: var(--good); font-weight: 600; }
+
+/* 끌어다 놓기 */
+.drop { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 28px 16px; border: 2px dashed var(--brand-2); border-radius: 16px; background: var(--brand-soft); cursor: pointer; transition: background .15s, border-color .15s; }
+.drop.over { background: var(--surface-2); border-color: var(--brand); }
+.drop .drop-ico { font-size: 2.2rem; }
+.drop.disabled { cursor: default; opacity: .55; border-color: var(--line); background: var(--surface-2); }
+.pending { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.pending > div:first-child { flex: 1 1 200px; }
+.pending .meter { flex: 1 1 100%; }
+.pending input[type=date] { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+
+/* 처리 작업 */
+.job-h { display: flex; align-items: center; gap: 8px; }
+.job-h b { flex: 1; }
+.job-st { font-size: .78rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); }
+.st-running .job-st, .st-queued .job-st { background: var(--brand-soft); color: var(--brand); }
+.st-need_speaker .job-st { background: var(--amber-soft); color: var(--amber); }
+.st-done .job-st { background: var(--good-soft); color: var(--good); }
+.st-error .job-st { background: var(--bad-soft); color: var(--bad); }
+.job-steps { list-style: none; margin: 10px 0 6px; padding: 0; display: grid; gap: 4px; font-size: .9rem; color: var(--text-2); }
+.job-steps li::before { content: '○'; display: inline-block; width: 1.4em; }
+.job-steps li.done { color: var(--text); }
+.job-steps li.done::before { content: '✓'; color: var(--good); font-weight: 700; }
+.job-steps li.now { color: var(--brand); font-weight: 600; }
+.job-steps li.now::before { content: '◐'; animation: spin 1.2s linear infinite; }
+.job-steps li.err { color: var(--bad); font-weight: 600; }
+.job-steps li.err::before { content: '✗'; }
+.job-log summary { cursor: pointer; font-size: .82rem; color: var(--text-2); }
+.job-log pre { white-space: pre-wrap; word-break: break-all; font-size: .75rem; background: var(--surface-2); padding: 8px 10px; border-radius: 10px; max-height: 180px; overflow: auto; margin: 6px 0 0; }
+.spk { margin-top: 8px; padding: 12px; border-radius: 12px; background: var(--amber-soft); }
+.spk h4 { margin: 10px 0 4px; }
+.spk-row { display: flex; align-items: flex-start; gap: 6px; font-size: .9rem; margin: 2px 0; }
+.spk-row .chip-btn { margin: 0; }
+.spk-btns { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+/* 발음 정밀 분석 */
+.pa-out:empty { display: none; }
+.pa-out { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.pa-h { font-weight: 700; font-size: .95rem; margin-bottom: 4px; }
+.pa-v { font-weight: 700; margin: 6px 0; }
+.pa-v.good { color: var(--good); } .pa-v.bad { color: var(--bad); } .pa-v.warn { color: var(--amber); }
+.pa-ipa { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; margin-bottom: 8px; }
+.pa-issue { padding: 10px 12px; border-radius: 12px; background: var(--surface-2); margin: 8px 0; font-size: .92rem; }
+.pa-issue.high { background: var(--bad-soft); }
+.pa-issue.mid { background: var(--amber-soft); }
+.pa-issue.ok { background: var(--good-soft); }
+.pa-issue .ph { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-weight: 700; padding: 0 3px; border-radius: 4px; background: var(--surface); }
+.pa-issue .ph.bad { color: var(--bad); }
+.pa-conf { font-size: .72rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--surface); color: var(--text-2); }
+.pa-tip { margin-top: 6px; }
+.pa-tip summary { cursor: pointer; font-weight: 600; }
+.pa-tip ol { margin: 6px 0 2px; padding-left: 1.3em; }
+.pa-tip li { margin: 3px 0; }

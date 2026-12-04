@@ -48,6 +48,7 @@
 5. **🎙 따라 말하기**: 녹음하면 내 녹음을 바로 들려줘요.
    - **⇄ 정답 → 나**를 누르면 정답과 내 녹음을 이어서 들을 수 있어요.
    - 브라우저 음성인식으로 "기계가 알아들었나"를 확인해요.
+   - **🔬 발음 정밀 분석 (💻 내 PC에서만)**: 스튜디오 창에서 녹음하면 소리 하나하나를 정답과 비교해요. "θ 대신 s처럼 들려요"처럼 어디가 틀렸는지와, 고치는 입 모양을 바로 아래에 보여 줘요. 폰·공개 주소에서는 잠겨 있어요.
    - 녹음은 기기에 쌓여서 **처음의 나와 지금의 나**를 비교할 수 있어요.
 6. **평가**: 😣 다시 / 🤔 애매 / 😀 좋아요 → 다음 복습일이 정해져요.
 
@@ -97,7 +98,26 @@
 
 ## 4. 새 수업 추가
 
-Claude Code에서 아래 한 줄이면 처리 → 리포트 → 배포까지 끝나요.
+### 가장 쉬운 방법: SpeakLoop 스튜디오 (💻 내 PC 모드)
+
+1. Finder에서 `~/Github/speakloop/SpeakLoop 스튜디오.command`를 **더블클릭**해요.
+   - 터미널 창이 뜨고 브라우저에 http://localhost:8765 가 열려요. 처음엔 발음 모델을 불러오느라 20초쯤 걸려요.
+   - 처음 한 번은 macOS가 "확인되지 않은 개발자" 경고를 낼 수 있어요. 그러면 파일을 **오른쪽 클릭 → 열기**로 여세요.
+2. **수업 → ＋ 수업 추가**에서 녹음 파일을 **끌어다 놓기**(또는 눌러서 고르기).
+   - 파일 이름에 날짜가 없으면 날짜를 물어봐요.
+3. 자동으로 진행돼요: 받아 적기·화자 구분·발음 분석 → (누가 나인지 애매하면 ▶로 들어 보고 확인) → 교정 리포트(Claude Code) → GitHub에 올리기.
+   - 한 수업에 5~10분이에요. 끝나면 1~2분 뒤 폰에서도 보여요.
+4. 다 쓰면 터미널 창을 닫아요.
+
+- 이 창(localhost)에서만 업로드와 발음 정밀 분석이 켜져요. 폰이나 공개 주소에서는 같은 화면이 "💻 내 PC에서만"으로 잠겨 보여요.
+- 비용은 0원이에요. Mac의 무료 모델과 이미 쓰고 있는 Claude Code만 써요.
+- 보안: 스튜디오는 이 Mac 안(127.0.0.1)에서만 열리고, 다른 사이트에서 오는 요청은 거절해요.
+- 진도·녹음은 주소마다 따로 저장돼요. 스튜디오 창(localhost)의 연습 기록은 폰·공개 주소와 섞이지 않아요(필요하면 기록 탭의 내보내기/가져오기).
+- 시험용: `uv run pipeline/studio.py --no-push --no-report` (GitHub에 올리지 않고 리포트도 건너뜀)
+
+### Claude Code에서
+
+아래 한 줄이면 처리 → 리포트 → 배포까지 끝나요.
 
 ```
 /add-lesson ~/Downloads/2026-12-04*.mp3
@@ -146,8 +166,10 @@ Whisper·음소 모델(약 3GB)은 처음 실행할 때 자동으로 받아요.
 ```
 pipeline/   process.py(전체 처리) audio · transcribe · diarize · segment · phonemes · patterns · stats · index
             dump.py(리포트용 스크립트 출력) validate.py(리포트 검사) calibrate.py(오탐률 점검) serve.py(미리 보기)
+            studio.py(내 PC 모드 서버: 업로드·작업 대기열·발음 채점 API) scoring.py(연습 녹음 음소 채점)
+SpeakLoop 스튜디오.command   더블클릭으로 스튜디오 켜기
 .claude/commands/   analyze-lesson.md · add-lesson.md
-docs/       웹앱 (빌드 없음) index.html · style.css · app.js · js/(core·voice·recorder·practice·player) · sw.js
+docs/       웹앱 (빌드 없음) index.html · style.css · app.js · js/(core·voice·recorder·practice·player·studio) · sw.js
             data/lessons.json(목록) · data/deck.json(연습 항목) · data/patterns.js(발음 패턴 설명)
             data/lessons/<날짜>/ transcript.json · pron.json · analysis.json
             media/<날짜>.m4a

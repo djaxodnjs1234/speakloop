@@ -27,8 +27,12 @@
         (opts.ref ? '<button class="chip-btn" data-ab>⇄ 정답 → 나</button>' : '') +
       '</div>' +
       '<div class="sr-out" data-sr hidden></div>' +
-      '<div class="takes" data-takes></div>';
+      '<div class="takes" data-takes></div>' +
+      '<div class="pa-out" data-pa></div>';
     var btn = $('[data-rec]', box), meter = $('[data-meter]', box), ctl = null, sr = null;
+    // 발음 정밀 분석(소리 하나하나 + 입 모양)은 내 PC(스튜디오)에서만
+    if (!SL.local) $('[data-pa]', box).innerHTML = SL.StudioUI.lock('🔬 발음 정밀 분석 · 입 모양 안내',
+      'Mac의 SpeakLoop 스튜디오 창에서 녹음하면 어느 소리가 틀렸는지와 고치는 입 모양을 자세히 알려 줘요.');
     if (!SL.Rec.supported()) { btn.disabled = true; $('[data-lbl]', box).textContent = '이 브라우저는 녹음을 지원하지 않아요'; return; }
 
     function showTakes() {
@@ -70,6 +74,7 @@
         $('[data-after]', box).hidden = false;
         SL.dayRec(SL.today()).rec++; SL.save();
         if (opts.itemId) SL.Takes.add(opts.itemId, r.blob, { dur: r.dur }).then(showTakes);
+        if (SL.local && opts.expected) SL.StudioUI.analyze($('[data-pa]', box), r.blob, r.mime, opts.expected, opts.pats);
         SL.playUrl(r.url);
         var s0 = sr; sr = null;
         if (s0) s0.stop().then(function (res) {
@@ -182,7 +187,7 @@
         $('[data-native]', root).onclick = function () { nat(1); };
         $('[data-native-slow]', root).onclick = function () { nat(0.75); };
         SL.Voice.list(item.word).then(function (l) { if (root.isConnected) badge.textContent = l.length ? '원어민 ' + l.length + '명 녹음 있음' : '원어민 녹음 없음 → YouGlish'; });
-        SL.UI.recorder($('[data-recorder]', root), { itemId: item.id, expected: item.word, maxSec: 4, ref: function () { return SL.Voice.play(item.word, {}); } });
+        SL.UI.recorder($('[data-recorder]', root), { itemId: item.id, expected: item.word, pats: item.pats, maxSec: 4, ref: function () { return SL.Voice.play(item.word, {}); } });
       }
     };
   };
