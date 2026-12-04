@@ -17,6 +17,9 @@
 
 폰과 PC 브라우저에서 모두 쓸 수 있어요. 홈 화면에 추가하면 앱처럼 열려요.
 
+> **다른 사람도 자기 Mac에서 쓸 수 있어요.** Apple 칩 Mac에 명령 한 줄로 설치하면 내 수업 녹음으로 똑같이 써요.
+> 리포트는 각자 가진 Claude 또는 ChatGPT 계정으로 쓰고, 수업은 그 Mac에만 저장돼요. → [아래 '다른 사람이 자기 Mac에서 쓰기'](#다른-사람이-자기-mac에서-쓰기)
+
 ---
 
 ## 1. 화면
@@ -84,6 +87,7 @@
 | 나/선생님 구분 | pyannote segmentation 3.0 + WeSpeaker ResNet34 (sherpa-onnx) | Mac (무료, 로컬) |
 | 발음 판정 (수업 발음 표시 · 💻 정밀 분석) | wav2vec2 XLSR-53 음소 인식 (`facebook/wav2vec2-xlsr-53-espeak-cv-ft`) + eSpeak NG 발음 사전 | Mac (무료, 로컬) |
 | 교정 리포트 | Claude Opus 5.5 (`claude-opus-5-5`) — 글만 읽고 소리는 듣지 않음 | Claude Code (구독) |
+| 교정 리포트 (설치한 사람이 고르면) | ChatGPT · Codex (`codex exec`, 그 계정의 기본 모델) | ChatGPT 계정 |
 | "기계가 알아들었나" | 브라우저 내장 음성인식 (Web Speech API, 크롬은 Google 음성인식) | 폰·PC 브라우저 |
 | 원어민 발음 | 모델 아님: Wikimedia Commons 사람 녹음 (TTS 안 씀) | — |
 
@@ -92,7 +96,7 @@
           ├─ 전사: mlx-whisper large-v3-turbo (Apple GPU, 단어 단위 시간)
           ├─ 화자 구분: sherpa-onnx (pyannote 분할 + WeSpeaker 임베딩) + 나·선생님 목소리 프로필로 줄마다 재확인
           ├─ 발음 분석 (내 말만): wav2vec2 음소 모델로 "한국인 오류 가설 검정"
-          └─ 리포트: Claude Code /analyze-lesson → analysis.json
+          └─ 리포트: report.py → 고른 AI(claude -p / codex exec)에 글을 주고 JSON 을 받아 검사 → analysis.json
 ```
 
 **발음 분석 방법**
@@ -116,7 +120,7 @@
    - 처음 한 번은 macOS가 "확인되지 않은 개발자" 경고를 낼 수 있어요. 그러면 파일을 **오른쪽 클릭 → 열기**로 여세요.
 2. **수업 → ＋ 수업 추가**에서 녹음 파일을 **끌어다 놓기**(또는 눌러서 고르기).
    - 파일 이름에 날짜가 없으면 날짜를 물어봐요.
-3. 자동으로 진행돼요: 받아 적기·화자 구분·발음 분석 → (누가 나인지 애매하면 ▶로 들어 보고 확인) → 교정 리포트(Claude Code) → GitHub에 올리기.
+3. 자동으로 진행돼요: 받아 적기·화자 구분·발음 분석 → (누가 나인지 애매하면 ▶로 들어 보고 확인) → 교정 리포트(`report.py`, 고른 AI) → GitHub에 올리기.
    - 한 수업에 5~10분이에요. 끝나면 1~2분 뒤 폰에서도 보여요.
 4. 다 쓰면 터미널 창을 닫아요.
 
@@ -125,6 +129,26 @@
 - 보안: 스튜디오는 이 Mac 안(127.0.0.1)에서만 열리고, 다른 사이트에서 오는 요청은 거절해요.
 - 진도·녹음은 주소마다 따로 저장돼요. 스튜디오 창(localhost)의 연습 기록은 폰·공개 주소와 섞이지 않아요(필요하면 기록 탭의 내보내기/가져오기).
 - 시험용: `uv run pipeline/studio.py --no-push --no-report` (GitHub에 올리지 않고 리포트도 건너뜀)
+- 리포트 AI와 D-day는 **기록 → ⚙️ 스튜디오 설정**(`#/setup`)에서 바꿔요.
+
+### 다른 사람이 자기 Mac에서 쓰기
+
+사이트의 **💻 내 Mac에 설치하기**(`#/install`) 페이지와 같은 내용이에요.
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/djaxodnjs1234/speakloop/main/install.sh)"
+```
+
+- 필요한 것: **Apple 칩(M1 이상) Mac**, 빈 공간 약 6GB, 리포트용 AI 계정 하나(**Claude Pro 이상** 또는 **ChatGPT Plus 이상**).
+- `install.sh`가 하는 일 (이미 된 단계는 건너뛰어서, 다시 실행하면 업데이트):
+  1. Homebrew · ffmpeg · eSpeak NG · uv 설치 (없을 때만, Homebrew는 Mac 비밀번호를 한 번 물어요)
+  2. `~/SpeakLoop`에 이 저장소를 받고(있으면 `git pull`), `uv sync --no-dev`
+  3. 무료 모델 받기(`pipeline/setup_models.py`), 바탕화면에 **SpeakLoop 스튜디오** 바로가기, 스튜디오 열기
+- 처음 열면 **🚀 시작하기**(`#/setup`)에서 모델 상태를 보고, 리포트 AI를 골라 [설치]·[로그인]·[연결 확인]을 해요.
+- **개인 모드**: 저장소 루트에 `.owner` 파일이 없으면 모든 데이터(수업·음성·목소리 프로필·설정)를 `mydata/`에만 쓰고, GitHub에 올리지 않아요.
+  이 사이트 주인의 Mac에만 `.owner`가 있어요(git 제외). 그래서 다른 사람의 수업이 이 사이트에 섞일 일이 없어요.
+- 교정 리포트를 쓸 때만 받아 적은 글이 그 사람이 고른 AI 회사로, 그 사람 계정으로 가요. 녹음 소리는 Mac 밖으로 나가지 않아요.
+- Gemini는 아직 없어요. Gemini CLI가 2026년 6월부터 무료 개인 계정을 받지 않고, 뒤를 이은 Antigravity CLI는 프로그램이 대신 부르는 방식에서 멈춘다는 보고가 있어서예요. 안정되면 `pipeline/report.py`의 `ENGINES`에 더해요.
 
 ### Claude Code에서
 
@@ -149,7 +173,7 @@ git add docs pipeline .claude && git commit -m "수업 추가: 2026-12-04" && gi
 - "나"는 저장된 목소리 프로필로 자동으로 찾아요. 틀렸으면 `uv run pipeline/process.py --set-me <날짜> <화자번호>`로 고쳐요.
 - **녹음 팁**: 11/23 수업은 내 마이크 소리가 거의 녹음되지 않아서 듣기용으로만 표시돼요. 녹음 프로그램이 **마이크와 상대 소리를 둘 다** 녹음하는지 확인하세요.
 
-### 처음 설치 (이미 되어 있음)
+### 처음 설치 (이미 되어 있음 — 새 Mac이면 위의 `install.sh` 한 줄로도 돼요. 단, 주인 모드는 `.owner` 파일을 만들어야 해요)
 ```bash
 brew install ffmpeg espeak-ng uv
 uv sync                      # 파이썬 패키지
@@ -177,14 +201,17 @@ Whisper·음소 모델(약 3GB)은 처음 실행할 때 자동으로 받아요.
 ```
 pipeline/   process.py(전체 처리) audio · transcribe · diarize · segment · phonemes · patterns · stats · index
             dump.py(리포트용 스크립트 출력) validate.py(리포트 검사) calibrate.py(오탐률 점검) serve.py(미리 보기)
-            studio.py(내 PC 모드 서버: 업로드·작업 대기열·발음 채점 API) scoring.py(연습 녹음 음소 채점)
+            studio.py(내 PC 모드 서버: 업로드·작업 대기열·발음 채점·시작하기 API) scoring.py(연습 녹음 음소 채점)
+            report.py(리포트 AI 엔진: Claude·ChatGPT) report_prompt.md(리포트 규칙) settings.py(스튜디오 설정) setup_models.py(모델 받기)
 SpeakLoop 스튜디오.command   더블클릭으로 스튜디오 켜기
+install.sh  다른 사람의 Mac에 한 줄 설치 (개인 모드: 데이터는 mydata/)
 .claude/commands/   analyze-lesson.md · add-lesson.md
 docs/       웹앱 (빌드 없음) index.html · style.css · app.js · js/(core·voice·recorder·practice·player·studio) · sw.js
             data/lessons.json(목록) · data/deck.json(연습 항목) · data/patterns.js(발음 패턴 설명)
             data/lessons/<날짜>/ transcript.json · pron.json · analysis.json
             media/<날짜>.m4a
 recordings/ work/ models/ pipeline/profile/   (git 제외: 원본·중간 파일·모델·목소리 프로필)
+.owner      (git 제외) 주인 모드 표시 — 없으면 개인 모드(mydata/)
 ```
 
 ## 7. 업그레이드 후보

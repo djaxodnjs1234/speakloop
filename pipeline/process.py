@@ -102,7 +102,7 @@ def rebuild_profiles() -> None:
 
 def process(lid: str, src: Path | None, args) -> None:
     if src is not None:
-        RECS.mkdir(exist_ok=True)
+        RECS.mkdir(parents=True, exist_ok=True)
         dst = RECS / f"{lid}{src.suffix.lower()}"
         if not dst.exists():
             shutil.copy2(src, dst)

@@ -307,7 +307,9 @@
   function renderReport(el, tr, an, st, deck) {
     var h = statTiles(st);
     if (!an) {
-      el.innerHTML = h + '<div class="empty-card"><p>아직 이 수업의 교정 리포트가 없어요.</p><p class="muted sm">Mac의 Claude Code에서 <code>/analyze-lesson ' + esc(tr.id) + '</code> 를 실행하면 선생님이 고쳐 준 것, 어색한 표현, 발음 문제, 유용한 표현이 정리돼요.</p></div>';
+      el.innerHTML = h + '<div class="empty-card"><p>아직 이 수업의 교정 리포트가 없어요.</p><p class="muted sm">' +
+        (SL.mode === 'personal' ? '<a href="#/add">수업 추가</a> 화면에서 이 수업의 ‘다시 시도’를 누르거나 녹음을 다시 올리면 리포트를 써요.'
+          : 'Mac의 스튜디오나 Claude Code의 <code>/analyze-lesson ' + esc(tr.id) + '</code> 로 리포트를 쓰면 선생님이 고쳐 준 것, 어색한 표현, 발음 문제, 유용한 표현이 정리돼요.') + '</p></div>';
       return;
     }
     var TYPE = { grammar: '문법', vocab: '어휘', pron: '발음', expression: '표현', fluency: '유창성' };

@@ -14,15 +14,23 @@
   - 켜지면 `#/add` 업로드(끌어다 놓기 → process.py → 화자 확인 → `claude -p`로 analyze-lesson → validate → commit/push)와 연습 녹음 발음 채점(`pipeline/scoring.py`, `/api/score`)이 열린다.
   - 그 밖(GitHub Pages, 폰)에서는 같은 자리에 `SL.StudioUI.lock()` 안내를 보인다.
   - Host·Origin 검사로 localhost 밖 요청은 403으로 막는다. 시험할 때는 `--no-push --no-report`를 쓴다.
+- **주인 모드 / 개인 모드** (`pipeline/common.py`의 `OWNER`·`MODE`): 루트에 `.owner`(git 제외)가 있으면 주인 — 이 Mac. `docs/data`·`docs/media`에 쓰고 스튜디오가 GitHub에 올린다.
+  - 없으면 개인 모드: 다른 사람이 `install.sh`로 설치한 경우. 모든 데이터를 `mydata/`(git 제외)에 쓰고, 스튜디오가 `data/lessons*`·`media/` 요청을 거기서 준다. 올리기 단계 없음.
+  - 경로는 `common.py`의 `DATA`·`LESSONS`·`MEDIA`·`WORK`·`RECS`·`PROFILE`·`SETTINGS`만 쓴다. `docs/data`를 코드에 직접 적지 않는다.
+  - 프런트는 `SL.mode`('public'|'owner'|'personal')와 `SL.studio.settings`(D-day·수업 설명·리포트 AI)를 쓴다.
+- **리포트 AI** (`pipeline/report.py`): 고른 엔진(`claude -p` / `codex exec`)에 `report_prompt.md` 규칙 + `dump.render()`를 stdin으로 주고 JSON을 받아 `validate.check()` → 틀리면 2번 다시 묻는다. 빈 임시 폴더에서 실행.
+  - 엔진을 더하거나 바꾸면 `settings.ENGINE_IDS`, 사이트의 `about()`·`install()`(#/about, #/install), 시작하기 화면 문구, README 표를 함께 고친다.
 - 발음 패턴 id는 두 곳에 있고 서로 같아야 한다.
   - `pipeline/patterns.py`: 판정 규칙과 패턴별 기준값 `THRESH`
   - `docs/data/patterns.js`: 화면용 설명
-- 리포트는 Claude Code 명령 `/analyze-lesson`이 `analysis.json`을 쓰고 `pipeline/validate.py`로 검사한다.
+- 리포트 규칙은 `pipeline/report_prompt.md` 한 곳에 둔다. 스튜디오는 `report.py`로, Claude Code는 `/analyze-lesson`(→ `report.py --prompt`)으로 쓰고 `validate.py`로 검사한다.
 
 ## 규칙
 - 발음 판정 기준값을 바꾸면 `uv run pipeline/calibrate.py`로 원어민 오탐률을 확인한다. 목표는 후보 ≲2%, 확정 ≈0%.
 - 웹 파일을 바꾸고 배포할 때는 `docs/sw.js`의 `VERSION`을 올린다.
 - 원어민 음성은 사람 녹음만 쓰고 TTS는 쓰지 않는다(사용자 선호, sticktalk와 같음).
-- 사용하는 모델을 바꾸면 사이트의 '사용한 모델' 페이지(`docs/app.js`의 `about()`, `#/about`), README 표, `pipeline/studio.py`의 `REPORT_MODEL`·단계 이름을 함께 고친다.
-- 원본 녹음(`recordings/`), `work/`, `models/`, `pipeline/profile/`은 커밋하지 않는다.
+- 사용하는 모델을 바꾸면 사이트의 '사용한 모델' 페이지(`docs/app.js`의 `about()`, `#/about`), README 표, `pipeline/report.py`의 `ENGINES`(모델 id·이름)를 함께 고친다.
+- `install.sh`나 설치 요구사항을 바꾸면 사이트의 `#/install`(`docs/app.js`의 `install()`)과 README '다른 사람이 자기 Mac에서 쓰기'도 맞춘다.
+- `.owner`를 지우거나 커밋하지 않는다. 지우면 이 Mac이 개인 모드가 되어 수업이 `mydata/`로 간다.
+- 원본 녹음(`recordings/`), `work/`, `models/`, `pipeline/profile/`, `mydata/`, `.owner`는 커밋하지 않는다.
 - 미리 보기는 `uv run pipeline/serve.py`로 한다(Range 지원). `python -m http.server`로는 음성 구간 재생이 깨진다.

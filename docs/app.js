@@ -1,6 +1,7 @@
 /* =========================================================
    SpeakLoop — app.js : 화면 전환(해시 라우터)과 화면들
-   #/home · #/welcome(처음 안내) · #/about(사용한 모델) · #/add(수업 추가, 내 PC) · #/lessons · #/lesson/<id>[/<줄>|/report|/pron] · #/practice · #/sounds · #/sound/<패턴> · #/stats
+   #/home · #/welcome(처음 안내) · #/about(사용한 모델) · #/install(내 Mac에 설치하기)
+   #/add(수업 추가, 내 PC) · #/setup(시작하기·스튜디오 설정, 내 PC) · #/lessons · #/lesson/<id>[/<줄>|/report|/pron] · #/practice · #/sounds · #/sound/<패턴> · #/stats
    ========================================================= */
 (function (SL) {
   'use strict';
@@ -8,7 +9,16 @@
   var view = $('#view');
 
   function tab(name) { $$('.tab').forEach(function (t) { t.classList.toggle('is-active', t.getAttribute('data-tab') === name); }); }
-  function dday() { var n = SL.diffDays(SL.today(), SL.CONFIG.PROGRAM_START); return n > 0 ? 'D-' + n : n === 0 ? 'D-DAY' : '연수 ' + (1 - n) + '일차'; }
+  function dday() {
+    if (!SL.CONFIG.PROGRAM_START) return '';
+    var n = SL.diffDays(SL.today(), SL.CONFIG.PROGRAM_START);
+    return n > 0 ? 'D-' + n : n === 0 ? 'D-DAY' : SL.mode === 'personal' ? 'D+' + (-n) : '연수 ' + (1 - n) + '일차';
+  }
+  function ddayLine() {
+    var d = dday();
+    if (!d && !SL.local) return '';
+    return '<div class="dday">' + (SL.local ? '<span class="pc-badge">💻 내 PC</span> ' : '') + (d ? esc(SL.CONFIG.PROGRAM_NAME) + ' <b>' + d + '</b>' : '') + '</div>';
+  }
   function pct(v) { return Math.round((v || 0) * 100) + '%'; }
 
   /* ---------------- 처음 온 사람(조교님 등)을 위한 안내 ---------------- */
@@ -29,9 +39,24 @@
         step('#/practice/mp', '👂 최소대립쌍 듣기', 'right/light처럼 헷갈리는 소리를 귀로 구분해요') +
       '</ol>' +
       '<p class="muted sm">마이크 권한을 물으면 허용해 주세요. 연습 기록과 녹음은 이 기기에만 저장돼요. ' +
-        '<a href="#/about">어떤 AI 모델을 쓰는지 보기 →</a></p>' +
+        '<a href="#/about">어떤 AI 모델을 쓰는지 보기 →</a> · <a href="#/install">내 Mac에 설치해서 내 수업으로 쓰기 →</a></p>' +
       '<button class="btn" data-welcome-close>닫기</button>' +
     '</section>';
+  }
+
+  /* ---------------- 다른 사람이 설치한 Mac(개인 모드)의 첫 화면 안내 ---------------- */
+  function startCard(el) {
+    SL.Studio.setup().then(function (st) {
+      var r = st.ready;
+      if (!el.isConnected || (r.models && r.ai && r.lesson)) return;
+      var eng = st.engines[st.settings.engine] || {};
+      var li = function (v, t) { return '<li class="' + (v ? 'ok' : 'no') + '">' + (v ? '✓ ' : '○ ') + t + '</li>'; };
+      el.innerHTML = '<section class="card welcome start"><h2>🚀 SpeakLoop 시작하기</h2>' +
+        '<p>내 수업 녹음으로 듣기·발음 교정을 하는 스튜디오예요. 수업과 녹음은 이 Mac에만 저장돼요.</p>' +
+        '<ul class="start-chk">' + li(r.models, '프로그램 · 모델 준비') + li(r.ai, '리포트 AI 준비 (' + esc(eng.label || 'AI') + ')') + li(r.lesson, '첫 수업 올리기') + '</ul>' +
+        (r.models && r.ai ? '<a class="btn primary" href="#/add">＋ 첫 수업 올리기</a>' : '<a class="btn primary" href="#/setup">시작하기 →</a>') +
+      '</section>';
+    }).catch(function () { /* 스튜디오가 꺼짐 */ });
   }
 
   /* ---------------- 홈 ---------------- */
@@ -39,7 +64,8 @@
     tab('home');
     Promise.all([SL.data.lessons(), SL.data.deck()]).then(function (r) {
       var lessons = r[0], deck = r[1], q = SL.Practice.queue(deck), latest = lessons[0];
-      var welcome = showWelcome || !SL.state.welcomed;
+      var personal = SL.mode === 'personal';
+      var welcome = !personal && (showWelcome || !SL.state.welcomed);
       var agg = SL.aggregatePatterns(lessons, 3);
       var weak = Object.keys(agg).filter(function (k) { return agg[k].n >= 8 && agg[k].err > 0; })
         .sort(function (a, b) { return agg[b].rate - agg[a].rate; }).slice(0, 3);
@@ -47,9 +73,9 @@
       view.innerHTML =
         '<header class="hero">' +
           '<div class="brand"><img class="logo-img" src="icons/icon-192.png" alt=""> SpeakLoop</div>' +
-          '<div class="dday">' + (SL.local ? '<span class="pc-badge">💻 내 PC</span> ' : '') + esc(SL.CONFIG.PROGRAM_NAME) + ' <b>' + dday() + '</b></div>' +
+          ddayLine() +
         '</header>' +
-        (welcome ? welcomeCard(lessons) : '') +
+        (welcome ? welcomeCard(lessons) : '') + (personal ? '<div data-start-card></div>' : '') +
         '<section class="card today">' +
           '<div class="today-l"><h2>오늘의 연습</h2><p><b>' + q.due.length + '</b> 복습 · <b>' + q.fresh.length + '</b> 새 항목</p>' +
           '<p class="muted sm">🔥 ' + SL.currentStreak() + '일 연속 · 오늘 ' + d.a + '개 · 녹음 ' + (d.rec || 0) + '번</p></div>' +
@@ -67,6 +93,7 @@
           '<a class="qk" href="#/practice/list"><span>📋</span>연습 항목<br>전체</a>' +
         '</section>' +
         '<div data-ask></div>';
+      if (personal) startCard($('[data-start-card]', view));
       var b = $('[data-start]', view);
       if (b) b.onclick = function () { SL.Sfx.unlock(); location.hash = '#/practice/today'; };
       var wc = $('[data-welcome-close]', view);
@@ -82,7 +109,10 @@
       });
     });
   }
-  function emptyLessons() { return '<section class="card"><p>아직 처리된 수업이 없어요. README의 “새 수업 추가”를 보세요.</p></section>'; }
+  function emptyLessons() {
+    return SL.local ? '<section class="card"><p>아직 수업이 없어요. 수업 녹음 파일을 올려 보세요.</p><a class="btn primary" href="#/add">＋ 수업 올리기</a></section>'
+      : '<section class="card"><p>아직 처리된 수업이 없어요.</p></section>';
+  }
   function spark(pts) {
     if (!pts || pts.length < 2) return '<span class="spark"></span>';
     var w = 64, h = 22, max = Math.max.apply(null, pts.map(function (p) { return p[1]; }).concat([0.05]));
@@ -104,7 +134,7 @@
     tab('lessons');
     SL.data.lessons().then(function (ls) {
       view.innerHTML = '<header class="page-h"><h1>수업</h1><a class="btn sm' + (SL.local ? ' primary' : '') + '" href="#/add">＋ 수업 추가</a>' +
-        '<p class="muted">필리핀 선생님과의 화상 수업 ' + ls.length + '개</p></header>' +
+        '<p class="muted">' + esc(SL.CONFIG.LESSON_DESC) + ' ' + ls.length + '개</p></header>' +
         (ls.length ? '<section class="card list">' + ls.map(lessonRow).join('') + '</section>' : emptyLessons());
     });
   }
@@ -260,8 +290,10 @@
           '<label class="set-row">음성인식 채점' + (SL.SR.available() ? '' : ' <small class="muted">(이 브라우저 미지원)</small>') + ' <input type="checkbox" data-set="sr"' + (s.settings.sr ? ' checked' : '') + '></label>' +
           '<div class="set-btns"><button class="btn" data-export>⬇️ 진도 내보내기</button><button class="btn" data-import>⬆️ 가져오기</button><input type="file" accept="application/json" data-file hidden></div>' +
           '<p class="muted sm">진도는 이 기기에만 저장돼요. 폰 ↔ Mac은 내보내기/가져오기로 옮기세요. 내 녹음은 옮겨지지 않아요.</p>' +
-          '<a class="more left" href="#/welcome">👋 처음 안내 다시 보기</a>' +
+          (SL.local ? '<a class="more left" href="#/setup">⚙️ ' + (SL.mode === 'personal' ? '시작하기 · 스튜디오 설정' : '스튜디오 설정 (리포트 AI · D-day)') + '</a>' : '') +
+          (SL.mode === 'personal' ? '' : '<a class="more left" href="#/welcome">👋 처음 안내 다시 보기</a>') +
           '<a class="more left" href="#/about">🛠 사용한 모델 보기</a>' +
+          (SL.local ? '' : '<a class="more left" href="#/install">💻 내 Mac에 설치해서 내 수업으로 쓰기</a>') +
           '<p class="muted sm">SpeakLoop v' + SL.CONFIG.APP_VERSION + ' · 원어민 녹음: Wikimedia Commons(Wiktionary, Lingua Libre, CC BY-SA)</p>' +
         '</section>';
       $$('[data-set]', view).forEach(function (el) {
@@ -309,10 +341,14 @@
           'Meta가 공개한 모델로, 녹음을 글자가 아니라 <b>소리(음소)</b> 단위로 들어요. 정답 소리는 <b>eSpeak NG</b>(미국 영어 발음 사전)로 만들고, ' +
           '한국인이 자주 바꾸는 소리(θ→s, r→l 등)와 비교해 어느 쪽에 더 가까운지 봐요. 수업의 발음 표시와 💻 정밀 분석이 모두 이 모델이에요.') +
       '</section>' +
-      '<section class="card mdl-card"><h3>🤖 Claude Code (이미 쓰는 구독, 추가 비용 없음)</h3>' +
-        row('📋 교정 리포트', 'Claude Opus 5.5', 'claude-opus-5-5',
-          '받아 적은 스크립트와 발음 판정 결과를 읽고, 선생님이 고쳐 준 것·어색한 표현·발음 우선순위·쓸 만한 표현을 한국어로 정리해요. ' +
-          '형식 검사(validate.py)를 통과해야 사이트에 올라가요. Claude는 <b>글만 읽고 녹음 소리는 직접 듣지 않아요.</b>') +
+      '<section class="card mdl-card"><h3>🤖 교정 리포트 AI (각자 이미 쓰는 구독, 추가 비용 없음)</h3>' +
+        '<p class="muted sm">' + (SL.local ? '이 Mac은 지금 <b>' + esc(engineName()) + '</b>로 리포트를 써요. <a href="#/setup">바꾸기 →</a>'
+          : '이 사이트의 리포트는 Claude Opus 5.5가 썼어요. 내 Mac에 설치한 사람은 아래 둘 중 자기 계정을 골라 써요.') + '</p>' +
+        row('📋 교정 리포트', 'Claude Opus 5.5', 'claude-opus-5-5 · Claude Code',
+          '받아 적은 스크립트와 발음 판정 결과를 읽고, 선생님이 고쳐 준 것·어색한 표현·발음 우선순위·쓸 만한 표현을 한국어로 정리해요.') +
+        row('📋 교정 리포트 (선택)', 'ChatGPT · Codex', 'codex exec · 그 계정의 기본 모델',
+          '설치한 사람이 ChatGPT 계정을 고르면 같은 규칙으로 OpenAI 모델이 리포트를 써요.') +
+        '<p class="muted sm">어느 AI든 형식 검사(validate.py)를 통과한 리포트만 저장해요. AI는 <b>글만 읽고 녹음 소리는 직접 듣지 않아요.</b></p>' +
       '</section>' +
       '<section class="card mdl-card"><h3>📱 폰 · 브라우저</h3>' +
         row('🤖 기계가 알아들었나', '브라우저 내장 음성인식', 'Web Speech API',
@@ -320,7 +356,52 @@
         row('🔊 원어민 발음', 'AI가 아닌 사람 녹음', 'Wikimedia Commons',
           '위키낱말사전·Lingua Libre에 올라온 원어민 <b>사람 녹음</b>이에요. AI 음성(TTS)은 쓰지 않아요.') +
       '</section>' +
-      '<p class="muted sm">자동 판정이라 틀릴 수 있어요. 한 번의 결과보다 여러 번 반복되는 패턴과 추이를 보세요.</p>';
+      '<p class="muted sm">자동 판정이라 틀릴 수 있어요. 한 번의 결과보다 여러 번 반복되는 패턴과 추이를 보세요.</p>' +
+      (SL.local ? '' : '<a class="more left" href="#/install">💻 내 Mac에 설치해서 내 수업으로 쓰기 →</a>');
+  }
+  function engineName() { var e = SL.studio && SL.studio.engine; return e ? e.label + ' · ' + e.model : 'AI'; }
+
+  /* ---------------- 내 Mac에 설치하기 (다른 사람용 안내) ---------------- */
+  // install.sh 와 내용을 맞춘다. 리포트 AI 목록은 pipeline/report.py 의 ENGINES 와 같게.
+  var INSTALL_CMD = 'bash -c "$(curl -fsSL https://raw.githubusercontent.com/djaxodnjs1234/speakloop/main/install.sh)"';
+  function install() {
+    tab('stats');
+    var li = function (t) { return '<li>' + t + '</li>'; };
+    view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/about">←</a><h1>💻 내 Mac에 설치하기</h1>' +
+      '<p class="muted">SpeakLoop 스튜디오를 내 Mac에 설치하면 <b>내 수업 녹음</b>으로 받아 적기 · 발음 분석 · 교정 리포트를 만들고, 녹음할 때 발음 정밀 분석까지 쓸 수 있어요. 무료 공개 프로그램이에요.</p></header>' +
+      (SL.local ? '<section class="card"><p class="good-txt">✓ 이 Mac에는 이미 설치되어 있어요. <a href="#/setup">시작하기 →</a></p></section>' : '') +
+      '<section class="card"><h3>이런 분께 맞아요</h3><ul class="plain inst">' +
+        li('🍎 <b>Apple 칩(M1 이상) Mac</b> — 인텔 Mac, Windows, 폰에서는 설치할 수 없어요') +
+        li('🇰🇷 <b>한국어가 모국어</b>인 영어 학습자 — 발음 판정이 한국인이 자주 바꾸는 소리(r/l, f/p, th …) 기준이에요') +
+        li('🤖 리포트용 AI 계정 하나 — <b>Claude 유료 구독(Pro 이상)</b> 또는 <b>ChatGPT 유료 요금제(Plus 이상)</b>') +
+        li('💾 빈 공간 약 6GB · ⏱ 설치 15~30분 (인터넷 속도에 따라)') +
+      '</ul></section>' +
+      '<section class="card"><h3>설치 (3단계)</h3><ol class="inst-steps">' +
+        li('Mac에서 <b>터미널</b> 앱을 열어요. (⌘ + 스페이스 → “터미널” 입력 → Enter)') +
+        li('아래 명령을 복사해 터미널에 붙여 넣고 Enter를 눌러요.' +
+          '<div class="cmd"><code data-cmd>' + esc(INSTALL_CMD) + '</code><button class="btn sm primary" data-copy>복사</button></div>' +
+          '<span class="muted sm">Mac 비밀번호를 물으면 입력해요(입력해도 글자가 보이지 않는 게 정상이에요). 처음 설치할 때 한 번 물어요.</span>') +
+        li('끝나면 <b>SpeakLoop 스튜디오</b> 창이 열려요. <b>시작하기</b>에서 리포트 AI를 고르고 로그인한 뒤, 수업 녹음 파일을 끌어다 놓으면 돼요. ' +
+          '다음부터는 바탕화면의 <b>SpeakLoop 스튜디오</b>를 더블클릭해서 켜요.') +
+      '</ol></section>' +
+      '<section class="card"><h3>🔒 내 녹음은 어디로 가나요?</h3><ul class="plain inst">' +
+        li('녹음 파일과 수업 기록은 <b>내 Mac에만</b> 저장돼요. 이 사이트에는 올라오지 않아요.') +
+        li('교정 리포트를 쓸 때만 <b>받아 적은 글</b>을 내가 고른 AI 회사(Anthropic 또는 OpenAI)에 <b>내 계정으로</b> 보내요. 녹음 소리는 보내지 않아요.') +
+        li('스튜디오 창은 그 Mac 안에서만 열려요. 그래서 폰에서는 내 수업을 볼 수 없어요.') +
+      '</ul></section>' +
+      '<section class="card"><h3>설치하면 생기는 것 · 업데이트 · 지우기</h3><ul class="plain inst">' +
+        li('<code>~/SpeakLoop</code> 폴더(프로그램 + 내 수업 데이터 <code>mydata</code>), 바탕화면의 <b>SpeakLoop 스튜디오</b>') +
+        li('없을 때만: Homebrew, ffmpeg, eSpeak NG, uv, 그리고 무료 모델 3개(Whisper · wav2vec2 · 화자 구분)') +
+        li('<b>업데이트</b>: 같은 명령을 다시 실행해요. 내 수업은 그대로 남아요.') +
+        li('<b>지우기</b>: <code>~/SpeakLoop</code> 폴더와 바탕화면 바로가기를 휴지통에 버려요. 모델 캐시(<code>~/.cache/huggingface</code>)도 지우면 공간이 더 생겨요.') +
+      '</ul></section>' +
+      '<a class="more left" href="#/about">🛠 사용한 모델 보기</a>';
+    $('[data-copy]', view).onclick = function () {
+      var done = function () { SL.toast('복사했어요. 터미널에 붙여 넣으세요 (⌘V)'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(INSTALL_CMD).then(done, sel);
+      else sel();
+      function sel() { var r = document.createRange(); r.selectNodeContents($('[data-cmd]', view)); var s2 = getSelection(); s2.removeAllRanges(); s2.addRange(r); SL.toast('선택했어요. ⌘C로 복사하세요'); }
+    };
   }
 
   /* ---------------- 라우터 ---------------- */
@@ -344,6 +425,8 @@
       case 'sound': return sound(parts[1]);
       case 'stats': return stats();
       case 'about': return about();
+      case 'install': return install();
+      case 'setup': tab('stats'); return SL.StudioUI.setupScreen(view);
       default: return home();
     }
   }

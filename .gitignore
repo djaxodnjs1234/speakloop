@@ -12,3 +12,6 @@ __pycache__/
 # macOS
 .DS_Store
 models/
+# 주인 표시(내 Mac에만) · 다른 사람이 설치했을 때의 데이터
+.owner
+mydata/

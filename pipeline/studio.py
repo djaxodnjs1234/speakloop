@@ -2,21 +2,23 @@
 
     uv run pipeline/studio.py          (또는 'SpeakLoop 스튜디오.command' 더블클릭)
     → http://localhost:8765 이 열린다. 이 창에서만 되는 것:
-      · 수업 녹음 올리기(끌어다 놓기) → 받아 적기·화자 구분·발음 분석 → Claude Code 리포트 → GitHub에 올리기
+      · 수업 녹음 올리기(끌어다 놓기) → 받아 적기·화자 구분·발음 분석 → AI 리포트(report.py) → (주인만) GitHub에 올리기
       · 연습 녹음 발음 정밀 분석 (음소 단위, 입 모양 안내)
+      · 시작하기(#/setup): 모델 준비 상태, 리포트 AI(Claude·ChatGPT) 설치·로그인, 내 정보
     공개 사이트(GitHub Pages)와 폰에서는 같은 화면이 '내 PC에서만'으로 잠겨 보인다.
 
+모드(common.MODE): 주인(.owner 있음)은 docs/ 데이터를 쓰고 올린다. 개인(다른 사람 설치)은 mydata/ 만 쓰고 올리지 않는다.
 보안: 127.0.0.1 에만 열고, Host·Origin 이 localhost 가 아니면 거절한다(다른 사이트가 몰래 부르지 못하게).
-비용: 0원 — 로컬 모델 + 이미 쓰고 있는 Claude Code(claude -p).
+비용: 0원 — 로컬 모델 + 각자 이미 가진 AI 계정(claude -p / codex exec).
 """
 from __future__ import annotations
 
 import argparse
 import json
 import re
-import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -29,17 +31,26 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from common import DATA, DOCS, LESSONS, RECS, ROOT, WORK, log, read_json
+from common import DATA, DOCS, LESSONS, MEDIA, MODE, OWNER, RECS, ROOT, USER, WORK, log, read_json
 from serve import Handler as StaticHandler
+import report
+import settings
+import setup_models
 
 PORT = 8765
 AUDIO_EXT = {".mp3", ".m4a", ".wav", ".aac", ".ogg", ".opus", ".flac", ".webm", ".mp4", ".mov", ".3gp", ".amr"}
 MAX_UPLOAD = 600 * 1024 * 1024
-CLAUDE_TIMEOUT = 25 * 60
 
-REPORT_MODEL = "claude-opus-5-5"  # 사이트의 '사용한 모델'(#/about)에 적은 모델과 같게 둔다
-STEPS = [("process", "받아 적기(Whisper) · 화자 구분 · 발음 분석(wav2vec2)"), ("speaker", "나 / 선생님 확인"),
-         ("report", "교정 리포트 쓰기 (Claude Opus 5.5)"), ("deploy", "사이트에 올리기")]
+
+def steps() -> list[tuple[str, str]]:
+    """작업 단계. 리포트 이름은 고른 AI 를 따르고, '사이트에 올리기'는 주인 모드에만 있다."""
+    eng = report.ENGINES[settings.load()["engine"]]
+    st = [("process", "받아 적기(Whisper) · 화자 구분 · 발음 분석(wav2vec2)"), ("speaker", "나 / 선생님 확인"),
+          ("report", f"교정 리포트 쓰기 ({eng['label']} · {eng['model'].split(' (')[0]})")]
+    if OWNER:
+        st.append(("deploy", "사이트에 올리기"))
+    return st
+
 
 OPTS = argparse.Namespace(push=True, report=True)
 SCORER = None  # scoring.Scorer (배경에서 불러옴)
@@ -64,7 +75,7 @@ class Job:
 
     def view(self) -> dict:
         return {"id": self.id, "lid": self.lid, "name": self.name, "status": self.status, "step": self.step,
-                "done": self.done_steps, "steps": [{"id": k, "label": v} for k, v in STEPS],
+                "done": self.done_steps, "steps": [{"id": k, "label": v} for k, v in steps()],
                 "log": list(self.log)[-8:], "error": self.error, "speaker": self.speaker, "result": self.result}
 
 
@@ -166,27 +177,20 @@ def run_job(job: Job) -> None:
                 raise RuntimeError("화자 확정 저장에 실패했어요.")  # 맞다고 확인 → 프로필만 저장
             job.speaker = None
         job.done_steps.append("speaker")
-    # 3. 리포트 (Claude Code, 구독 안에서 — 추가 비용 없음)
+    # 3. 리포트 (각자 가진 AI 계정 — 추가 비용 없음). 검사·목록 갱신까지 report.py 가 한다.
     if "report" not in job.done_steps:
         job.step = "report"
         if OPTS.report:
-            prompt = (f"`.claude/commands/analyze-lesson.md` 를 읽고 그 절차를 그대로 따라 수업 {lid} 의 교정 리포트"
-                      f"(docs/data/lessons/{lid}/analysis.json)를 작성해. $ARGUMENTS 는 {lid} 이다. "
-                      "검사(validate.py)를 통과할 때까지 고친 뒤, 마지막에 한국어로 한두 줄 요약만 출력해.")
-            cmd = ["claude", "-p", prompt, "--model", REPORT_MODEL, "--permission-mode", "acceptEdits", "--no-session-persistence",
-                   "--allowedTools", "Read", "Write", "Edit", "Glob", "Grep",
-                   f"Bash(uv run pipeline/dump.py:*)", f"Bash(uv run pipeline/validate.py:*)"]
-            rc = run_logged(job, cmd, timeout=CLAUDE_TIMEOUT)
-            if run_logged(job, ["uv", "run", "pipeline/validate.py", lid]) != 0:
-                if rc != 0 and any(k in " ".join(job.log).lower() for k in ("login", "auth", "sign-in", "credit", "limit")):
-                    raise RuntimeError("Claude Code가 리포트를 쓰지 못했어요(로그인 만료나 사용량 한도). 터미널에서 "
-                                       "'claude auth login' 을 한 뒤, 또는 잠시 후 '다시 시도'를 눌러 주세요.")
-                raise RuntimeError("리포트 검사를 통과하지 못했어요. '다시 시도'를 누르면 리포트부터 다시 써요.")
+            eid = settings.load()["engine"]
+            rc = run_logged(job, ["uv", "run", "pipeline/report.py", lid, "--engine", eid], timeout=report.TIMEOUT * report.TRIES + 60)
+            if rc != 0:
+                msg = next((l[7:] for l in reversed(job.log) if l.startswith("ERROR: ")), None)
+                raise RuntimeError(msg or "리포트를 쓰지 못했어요. '다시 시도'를 누르면 리포트부터 다시 써요.")
         else:
             job.log.append("(리포트 단계 건너뜀)")
         job.done_steps.append("report")
-    # 4. 배포
-    if "deploy" not in job.done_steps:
+    # 4. 배포 (주인 모드만 — 개인 모드에는 이 단계가 없다)
+    if OWNER and "deploy" not in job.done_steps:
         job.step = "deploy"
         if OPTS.push:
             bump_version()
@@ -228,7 +232,48 @@ def enqueue(job: Job) -> None:
 
 
 # ---------------------------------------------------------------- HTTP
+def open_terminal(title: str, cmd: str) -> None:
+    """설치·로그인처럼 사용자가 직접 보고 답해야 하는 명령을 터미널 창으로 연다 (명령은 고정된 표에서만 온다)."""
+    d = Path(tempfile.mkdtemp(prefix="speakloop-"))
+    f = d / "run.command"
+    f.write_text("#!/bin/zsh\n"
+                 'export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"\n'
+                 f"cd {json.dumps(str(ROOT))}\n"
+                 f"echo {json.dumps('== SpeakLoop: ' + title + ' ==')}\necho\n"
+                 f"{cmd}\n"
+                 "echo\necho '끝났어요. 이 창을 닫고 SpeakLoop 스튜디오 화면에서 [확인]을 눌러 주세요.'\n", encoding="utf-8")
+    f.chmod(0o755)
+    subprocess.Popen(["open", "-a", "Terminal", str(f)])
+
+
+def setup_state() -> dict:
+    s = settings.load()
+    eng = report.status()
+    st = setup_models.status()
+    n = len(read_json(DATA / "lessons.json", []) or [])
+    ready_models = all(st.values())
+    e = eng.get(s["engine"], {})
+    ready_ai = bool(e.get("installed")) and e.get("logged_in") is not False
+    return {"mode": MODE, "settings": s, "models": st, "engines": eng, "lessons": n,
+            "ready": {"models": ready_models, "ai": ready_ai, "lesson": n > 0}}
+
+
 class Handler(StaticHandler):
+    def translate_path(self, path):
+        real = super().translate_path(path)  # docs/ 기준 (.. 는 여기서 이미 걸러진다)
+        if OWNER:
+            return real
+        try:
+            parts = Path(real).relative_to(DOCS).parts
+        except ValueError:
+            return real
+        # 개인 모드: 수업 데이터·음성은 mydata 에서 (앱 파일과 data/patterns.js 는 docs 에서)
+        if parts[:1] == ("media",):
+            return str(MEDIA.joinpath(*parts[1:]))
+        if parts[:1] == ("data",) and len(parts) > 1 and parts[1] in ("lessons.json", "deck.json", "lessons"):
+            return str(DATA.joinpath(*parts[1:]))
+        return real
+
     def _local_only(self) -> bool:
         host = (self.headers.get("Host") or "").split(":")[0]
         origin = self.headers.get("Origin")
@@ -268,7 +313,14 @@ class Handler(StaticHandler):
             return
         u = urlparse(self.path)
         if u.path == "/api/ping":
-            return self._json({"ok": True, "app": "speakloop-studio", "scorer": bool(SCORER and SCORER.model)})
+            s = settings.load()
+            eng = report.ENGINES[s["engine"]]
+            return self._json({"ok": True, "app": "speakloop-studio", "scorer": bool(SCORER and SCORER.model),
+                               "mode": MODE, "settings": s, "engine": {"id": s["engine"], "label": eng["label"], "model": eng["model"]}})
+        if u.path == "/api/settings":
+            return self._json(settings.load())
+        if u.path == "/api/setup":
+            return self._json(setup_state())
         if u.path == "/api/check":
             return self._check({k: v[0] for k, v in parse_qs(u.query).items()})
         if u.path == "/api/jobs":
@@ -286,6 +338,19 @@ class Handler(StaticHandler):
                 return self._score(q)
             if u.path == "/api/upload":
                 return self._upload(q)
+            if u.path == "/api/settings":
+                return self._settings()
+            if u.path == "/api/setup/models":
+                open_terminal("모델 받기", "uv run pipeline/setup_models.py")
+                return self._json({"ok": True})
+            m = re.match(r"^/api/engines/(\w+)/(install|login|test)$", u.path)
+            if m and m.group(1) in report.ENGINES:
+                eid, act = m.groups()
+                if act == "test":
+                    return self._json(report.test(eid))
+                e = report.ENGINES[eid]
+                open_terminal(f"{e['label']} {'설치' if act == 'install' else '로그인'}", e[act])
+                return self._json({"ok": True})
             m = re.match(r"^/api/jobs/(\w+)/(speaker|retry)$", u.path)
             if m and m.group(1) in JOBS:
                 return self._job_action(JOBS[m.group(1)], m.group(2))
@@ -293,6 +358,14 @@ class Handler(StaticHandler):
         except Exception as e:  # noqa: BLE001
             log(traceback.format_exc())
             self._json({"error": f"서버 오류: {e}"}, 500)
+
+    def _settings(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            body = json.loads(self.rfile.read(n) or b"{}") if 0 < n < 10000 else {}
+            return self._json({"ok": True, "settings": settings.save(body)})
+        except (ValueError, json.JSONDecodeError) as e:
+            return self._json({"ok": False, "error": str(e)}, 400)
 
     def _score(self, q):
         blob = self._body(20 * 1024 * 1024)
@@ -313,6 +386,8 @@ class Handler(StaticHandler):
         ext = Path(name).suffix.lower()
         if ext not in AUDIO_EXT:
             return None, "not_audio", {"ext": ext}
+        if OPTS.report and not report.find_bin(settings.load()["engine"]):
+            return None, "need_setup", {}
         lid = q.get("date") or ""
         if not re.match(r"^\d{4}-\d{2}-\d{2}$", lid):
             m = re.search(r"(20\d{2})[-_.]?(\d{2})[-_.]?(\d{2})", name)
@@ -346,7 +421,7 @@ class Handler(StaticHandler):
         blob = self._body(MAX_UPLOAD)
         if blob is None:
             return
-        RECS.mkdir(exist_ok=True)
+        RECS.mkdir(parents=True, exist_ok=True)
         if force:
             for old in RECS.glob(f"{lid}.*"):
                 old.unlink()
@@ -396,14 +471,20 @@ def main() -> None:
     ap.add_argument("--no-browser", dest="browser", action="store_false")
     a = ap.parse_args()
     OPTS.push, OPTS.report = a.push, a.report
-    if shutil.which("claude") is None and a.report:
-        log("⚠️ claude 명령을 찾지 못했어요. 리포트 단계가 실패할 수 있어요.")
+    if not OWNER:
+        USER.mkdir(parents=True, exist_ok=True)
+        if not (DATA / "lessons.json").exists():
+            import index
+            index.rebuild()  # 빈 수업 목록
+    eng = settings.load()["engine"]
+    if a.report and not report.find_bin(eng):
+        log(f"⚠️ {report.ENGINES[eng]['label']} 프로그램을 찾지 못했어요. 화면의 '시작하기'에서 설치해 주세요.")
     threading.Thread(target=worker, daemon=True).start()
     threading.Thread(target=load_scorer, daemon=True).start()
     ThreadingHTTPServer.daemon_threads = True
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), partial(Handler, directory=str(DOCS)))
     url = f"http://localhost:{a.port}/"
-    print(f"\n  SpeakLoop 스튜디오: {url}\n  (끝내려면 이 창을 닫거나 Ctrl+C)\n", flush=True)
+    print(f"\n  SpeakLoop 스튜디오 ({'주인' if OWNER else '개인'} 모드): {url}\n  (끝내려면 이 창을 닫거나 Ctrl+C)\n", flush=True)
     if a.browser:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:

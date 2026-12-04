@@ -8,9 +8,10 @@ window.SL = window.SL || {};
   'use strict';
 
   var CONFIG = SL.CONFIG = {
-    APP_VERSION: '1.1.1',
-    PROGRAM_START: '2027-01-04',     // UVic 수업 시작일 (D-day)
+    APP_VERSION: '1.2.0',
+    PROGRAM_START: '2027-01-04',     // UVic 수업 시작일 (D-day). 스튜디오에서는 설정값으로 바뀐다 (비우면 D-day 숨김)
     PROGRAM_NAME: 'UVic 수업 시작',
+    LESSON_DESC: '필리핀 선생님과의 화상 수업',
     INTERVALS: [1, 3, 7, 14, 30],    // Leitner 상자 1~5 복습 간격(일)
     MASTERED_BOX: 4,
     STORAGE_KEY: 'speakloop.state.v1',
@@ -176,11 +177,23 @@ window.SL = window.SL || {};
 
   /* ---------- 내 PC 모드 (SpeakLoop 스튜디오) ----------
      Mac에서 pipeline/studio.py 로 연 창(localhost)에서만 업로드·발음 정밀 분석을 켠다.
-     공개 사이트(GitHub Pages)와 폰에서는 같은 화면을 '내 PC에서만'으로 잠가 보여 준다. */
+     공개 사이트(GitHub Pages)와 폰에서는 같은 화면을 '내 PC에서만'으로 잠가 보여 준다.
+     SL.mode: 'public'(공개 사이트) | 'owner'(사이트 주인의 Mac) | 'personal'(다른 사람이 설치한 Mac — 수업은 그 Mac에만) */
   SL.local = false;
+  SL.mode = 'public';
+  SL.studio = null;  // api/ping 응답 { mode, settings, engine }
+  SL.applySettings = function (st) {
+    if (!st) return;
+    CONFIG.PROGRAM_NAME = st.goal_name || '';
+    CONFIG.PROGRAM_START = st.goal_date || '';
+    CONFIG.LESSON_DESC = st.lesson_desc || '선생님과의 영어 수업';
+  };
   SL.localReady = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
     ? fetch('api/ping', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (j) { SL.local = !!(j && j.app === 'speakloop-studio'); }).catch(function () { /* 그냥 미리보기 서버 */ })
+        .then(function (j) {
+          SL.local = !!(j && j.app === 'speakloop-studio');
+          if (SL.local) { SL.studio = j; SL.mode = j.mode || 'owner'; SL.applySettings(j.settings); }
+        }).catch(function () { /* 그냥 미리보기 서버 */ })
     : Promise.resolve()
   ).then(function () {
     document.documentElement.classList.toggle('pc-mode', SL.local);

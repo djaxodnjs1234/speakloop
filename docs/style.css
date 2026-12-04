@@ -391,3 +391,30 @@ details.tips ul { padding-left: 1.1rem; margin: .4rem 0 0; font-size: .9rem; }
 .mdl-body code { display: inline-block; margin-top: 2px; font-size: .74rem; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--text-2); word-break: break-all; }
 .mdl-body p { margin: 6px 0 0; font-size: .9rem; color: var(--text-2); }
 @media (max-width: 520px) { .mdl-row { flex-direction: column; gap: 4px; } .mdl-what { flex: none; } }
+
+/* 시작하기 (#/setup) · 개인 모드 홈 안내 */
+.chk { display: inline-block; font-size: .76rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); vertical-align: middle; white-space: nowrap; }
+.chk.ok { background: var(--good-soft); color: var(--good); }
+.chk.no { background: var(--bad-soft); color: var(--bad); }
+h3 .chk { margin-left: 4px; }
+.set-chk { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .92rem; }
+.set-row input[type=text], .set-row input[type=date] { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); min-width: 0; flex: 0 1 230px; }
+.engs { display: grid; gap: 8px; margin-top: 8px; }
+.eng { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 12px; border: 2px solid var(--line); cursor: pointer; }
+.eng.sel { border-color: var(--brand); background: var(--brand-soft); }
+.eng input { margin-top: 5px; accent-color: var(--brand); }
+.eng-main { flex: 1; min-width: 0; }
+.eng-st { margin: 6px 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.eng-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.eng-btns:empty { display: none; }
+.start-chk { list-style: none; padding: 0; margin: 8px 0 12px; display: grid; gap: 4px; }
+.start-chk li.ok { color: var(--good); font-weight: 600; }
+.start-chk li.no { color: var(--text-2); }
+
+/* 내 Mac에 설치하기 (#/install) */
+.inst li { margin: .5rem 0; }
+.plain.inst { list-style: none; padding: 0; }
+.inst-steps { padding-left: 1.3rem; margin: 0; }
+.inst-steps li { margin: .7rem 0; }
+.cmd { display: flex; gap: 8px; align-items: center; margin: 8px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+.cmd code { flex: 1; min-width: 0; background: none; padding: 0; font-size: .8rem; word-break: break-all; font-family: ui-monospace, "SF Mono", Menlo, monospace; }

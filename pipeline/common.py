@@ -9,13 +9,30 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
-DATA = DOCS / "data"
-LESSONS = DATA / "lessons"
-MEDIA = DOCS / "media"
-WORK = ROOT / "work"
-RECS = ROOT / "recordings"
 MODELS = ROOT / "models"
-PROFILE = ROOT / "pipeline" / "profile"
+
+# 주인 모드 / 개인 모드
+#  · 주인(사이트 주인의 Mac, 루트에 .owner 파일): 수업을 docs/ 에 쌓고 GitHub 에 올린다 (공개 사이트).
+#  · 개인(다른 사람이 install.sh 로 설치): 모든 데이터를 mydata/ 에만 둔다. 올리지 않는다.
+#    기본값이 개인이라, 누가 저장소를 그냥 받아 켜도 주인의 데이터·GitHub 를 건드리지 않는다.
+OWNER = (ROOT / ".owner").exists()
+MODE = "owner" if OWNER else "personal"
+if OWNER:
+    USER = ROOT
+    DATA = DOCS / "data"
+    MEDIA = DOCS / "media"
+    WORK = ROOT / "work"
+    RECS = ROOT / "recordings"
+    PROFILE = ROOT / "pipeline" / "profile"
+else:
+    USER = ROOT / "mydata"
+    DATA = USER / "data"
+    MEDIA = USER / "media"
+    WORK = USER / "work"
+    RECS = USER / "recordings"
+    PROFILE = USER / "profile"
+LESSONS = DATA / "lessons"
+SETTINGS = PROFILE / "settings.json"
 
 SR = 16000  # 분석용 샘플레이트
 

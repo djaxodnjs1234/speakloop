@@ -1,7 +1,8 @@
 /* =========================================================
    studio.js — 내 PC(Mac) 전용 기능
    - SL.Studio   : 스튜디오 서버(pipeline/studio.py) API
-   - SL.StudioUI.addScreen : #/add 수업 추가 (끌어다 놓기 → 처리 → 리포트 → 사이트에 올리기)
+   - SL.StudioUI.addScreen : #/add 수업 추가 (끌어다 놓기 → 처리 → 리포트 → (주인만) 사이트에 올리기)
+   - SL.StudioUI.setupScreen : #/setup 시작하기 (모델 준비 · 리포트 AI 설치·로그인 · 내 정보)
    - SL.StudioUI.analyze   : 연습 녹음 발음 정밀 분석 (어느 소리가 틀렸는지 + 입 모양)
    - SL.StudioUI.lock      : 폰·공개 사이트에서 보여 주는 '내 PC에서만' 안내
    ========================================================= */
@@ -34,15 +35,20 @@
     },
     jobs: function () { return api('jobs').then(function (j) { return j.jobs || []; }); },
     speaker: function (id, swap) { return api('jobs/' + id + '/speaker', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ swap: !!swap }) }); },
-    retry: function (id) { return api('jobs/' + id + '/retry', { method: 'POST' }); }
+    retry: function (id) { return api('jobs/' + id + '/retry', { method: 'POST' }); },
+    setup: function () { return api('setup'); },
+    saveSettings: function (o) { return api('settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) }); },
+    engine: function (id, act) { return api('engines/' + id + '/' + act, { method: 'POST' }); },
+    models: function () { return api('setup/models', { method: 'POST' }); }
   };
+  function engineLabel() { var e = SL.studio && SL.studio.engine; return e ? e.label + (e.id === 'claude' ? ' Opus 5.5' : '') : 'AI'; }
 
   var UI = SL.StudioUI = {};
 
   /* ---------------- 잠금 안내 (폰·공개 사이트) ---------------- */
   UI.lock = function (title, desc) {
     return '<div class="pc-lock"><div class="pc-lock-h">' + title + ' <span class="pc-badge off">💻 내 PC에서만</span></div>' +
-      '<p class="muted sm">' + desc + '</p></div>';
+      '<p class="muted sm">' + desc + '</p><a class="more left" href="#/install">내 Mac에 설치해서 쓰기 →</a></div>';
   };
 
   /* ---------------- 연습 녹음 발음 정밀 분석 ---------------- */
@@ -108,9 +114,10 @@
 
   UI.addScreen = function (view) {
     clearTimeout(poll);
+    var personal = SL.mode === 'personal';
     var head = '<header class="page-h"><a class="icon-btn" href="#/lessons">←</a><h1>＋ 수업 추가</h1>' +
-      '<p class="muted">수업 녹음을 올리면 받아 적기(Whisper) · 발음 분석(wav2vec2) · 교정 리포트(Claude Opus 5.5)를 만들고 사이트에 올려요. ' +
-      '<a href="#/about">사용한 모델 →</a></p></header>';
+      '<p class="muted">수업 녹음을 올리면 받아 적기(Whisper) · 발음 분석(wav2vec2) · 교정 리포트(' + esc(SL.local ? engineLabel() : 'AI') + ')를 만들어 ' +
+      (personal ? '이 Mac에 저장해요. ' : '사이트에 올려요. ') + '<a href="#/about">사용한 모델 →</a></p></header>';
     if (!SL.local) {
       view.innerHTML = head + '<section class="card">' +
         '<div class="drop disabled"><div class="drop-ico">📂</div><b>녹음 파일을 여기에 끌어다 놓기</b></div>' +
@@ -124,7 +131,8 @@
           '<div class="drop-ico">📂</div><b>녹음 파일을 여기에 끌어다 놓기</b>' +
           '<span class="muted sm">또는 눌러서 고르기 · mp3, m4a, wav … 여러 개도 돼요</span></label>' +
         '<div data-pending></div>' +
-        '<p class="muted sm">파일 이름에 날짜(예: 2026-12-04)가 있으면 그 날짜 수업이 돼요. 한 수업에 5~10분 걸리니 이 창과 Mac을 켜 두세요. 끝나면 GitHub에 자동으로 올라가 폰에서도 보여요.</p>' +
+        '<p class="muted sm">파일 이름에 날짜(예: 2026-12-04)가 있으면 그 날짜 수업이 돼요. 한 수업에 5~10분 걸리니 이 창과 Mac을 켜 두세요. ' +
+          (personal ? '수업과 녹음은 이 Mac에만 저장되고, 이 창에서 듣고 연습해요. <a href="#/setup">⚙️ 시작하기 · 설정</a>' : '끝나면 GitHub에 자동으로 올라가 폰에서도 보여요.') + '</p>' +
       '</section>' +
       '<div data-jobs></div>';
     var drop = $('[data-drop]', view), input = $('[data-file]', view);
@@ -143,6 +151,7 @@
         if (c.error === 'not_audio') return SL.toast(file.name + ': 녹음 파일이 아니에요', 3000);
         if (c.error === 'busy') return SL.toast(c.lid + ' 수업은 이미 처리 중이에요', 3000);
         if (c.error === 'need_date') return askDate(file);
+        if (c.error === 'need_setup') return needSetup();
         if (c.error === 'exists') {
           if (confirm(SL.fmtDate(c.lid) + ' 수업이 이미 있어요. 새 녹음으로 바꿔서 다시 만들까요?')) prepare(file, c.lid, true);
           return;
@@ -159,6 +168,16 @@
       $('[data-pending]', view).appendChild(box);
       $('[data-go]', box).onclick = function () { var d = $('[data-d]', box).value; if (!d) return; box.remove(); prepare(file, d, false); };
       $('[data-x]', box).onclick = function () { box.remove(); };
+    }
+
+    function needSetup() {
+      var el = $('[data-pending]', view);
+      if ($('[data-needsetup]', el)) return;
+      var box = document.createElement('div');
+      box.className = 'pending'; box.setAttribute('data-needsetup', '');
+      box.innerHTML = '<div><b>리포트를 쓸 AI가 아직 준비되지 않았어요</b><div class="muted sm">시작하기에서 Claude나 ChatGPT를 설치하고 로그인해 주세요.</div></div>' +
+        '<a class="btn primary" href="#/setup">시작하기 →</a>';
+      el.appendChild(box);
     }
 
     function send(file, lid, overwrite) {
@@ -225,11 +244,12 @@
           '<div class="spk-btns"><button class="btn primary" data-keep="' + j.id + '">맞아요</button><button class="btn" data-swap="' + j.id + '">반대예요 (바꾸기)</button></div></div>';
       }
       if (j.status === 'error') {
-        h += '<p class="red">' + esc(j.error || '멈췄어요') + '</p><button class="btn" data-retry="' + j.id + '">↻ 다시 시도</button>';
+        h += '<p class="red">' + esc(j.error || '멈췄어요') + '</p><button class="btn" data-retry="' + j.id + '">↻ 다시 시도</button>' +
+          (/시작하기/.test(j.error || '') ? ' <a class="btn" href="#/setup">⚙️ 시작하기 열기</a>' : '');
       }
       if (j.status === 'done') {
         var r = j.result || {};
-        h += '<p class="good-txt">✓ 사이트에 추가했어요' + (r.me_ratio != null ? ' · 내 발화 ' + Math.round(r.me_ratio * 100) + '%' : '') +
+        h += '<p class="good-txt">✓ ' + (personal ? '수업을 추가했어요' : '사이트에 추가했어요') + (r.me_ratio != null ? ' · 내 발화 ' + Math.round(r.me_ratio * 100) + '%' : '') +
           (r.corrections ? ' · 고칠 점 ' + r.corrections + '개' : '') + '</p><a class="btn primary" href="#/lesson/' + j.lid + '">수업 열기 →</a>';
       }
       if (j.log && j.log.length && j.status !== 'done') {
@@ -238,5 +258,106 @@
       return h + '</section>';
     }
     refresh();
+  };
+
+  /* ---------------- #/setup 시작하기 (모델 · 리포트 AI · 내 정보) ---------------- */
+  var LEVELS = ['초급', '초중급', '중급', '중상급'];
+  UI.setupScreen = function (view) {
+    var personal = SL.mode === 'personal';
+    var head = '<header class="page-h"><a class="icon-btn" href="#/home">←</a><h1>' + (personal ? '🚀 시작하기' : '⚙️ 스튜디오 설정') + '</h1>' +
+      '<p class="muted">' + (personal ? '이 Mac에서 수업을 올리려면 아래를 차례로 준비해요. 한 번만 하면 돼요.' : '리포트 AI와 목표(D-day) 같은 스튜디오 설정이에요.') + '</p></header>';
+    if (!SL.local) {
+      view.innerHTML = head + '<section class="card">' + UI.lock('시작하기 · 설정', 'Mac에 SpeakLoop 스튜디오를 설치하면 이 화면에서 준비 상태와 리포트 AI를 고를 수 있어요.') + '</section>';
+      return;
+    }
+    view.innerHTML = head + '<p class="muted">확인하는 중…</p>';
+    load();
+
+    function load() {
+      SL.Studio.setup().then(draw).catch(function () { view.innerHTML = head + '<p class="red">스튜디오에 연결하지 못했어요.</p>'; });
+    }
+    function ok(v, yes, no) { return v ? '<span class="chk ok">✓ ' + (yes || '준비됨') + '</span>' : '<span class="chk no">✗ ' + (no || '없음') + '</span>'; }
+
+    function draw(st) {
+      if (!view.isConnected || !/^#\/setup/.test(location.hash)) return;
+      var m = st.models, s = st.settings, r = st.ready;
+      var mRow = function (label, v, note) { return '<div class="set-chk"><span>' + label + (note ? ' <small class="muted">' + note + '</small>' : '') + '</span>' + ok(v) + '</div>'; };
+      var engines = Object.keys(st.engines).map(function (id) {
+        var e = st.engines[id], sel = s.engine === id;
+        var login = e.logged_in === true ? ok(true, '로그인됨' + (e.expires ? ' · ' + e.expires + '까지' : ''))
+          : e.logged_in === false ? ok(false, '로그인 필요', '로그인 필요') : (e.installed ? '<span class="chk">? 로그인 확인 전</span>' : '');
+        return '<label class="eng' + (sel ? ' sel' : '') + '"><input type="radio" name="eng" value="' + id + '"' + (sel ? ' checked' : '') + '>' +
+          '<div class="eng-main"><b>' + esc(e.label) + '</b> <small class="muted">' + esc(e.model) + '</small>' +
+          '<div class="muted sm">필요한 계정: ' + esc(e.account) + '</div>' +
+          '<div class="eng-st">' + ok(e.installed, '설치됨', '설치 안 됨') + ' ' + login + '</div>' +
+          '<div class="eng-btns">' + (e.installed ? '' : '<button class="btn sm primary" data-eng="' + id + '|install">설치</button>') +
+            (e.installed ? '<button class="btn sm" data-eng="' + id + '|login">로그인</button><button class="btn sm" data-eng="' + id + '|test">연결 확인</button>' : '') +
+          '</div><div class="muted sm" data-eng-msg="' + id + '"></div></div></label>';
+      }).join('');
+      view.innerHTML = head +
+        '<section class="card"><h3>① 프로그램 · 모델 ' + ok(r.models) + '</h3>' +
+          mRow('소리 변환 (ffmpeg)', m.ffmpeg) + mRow('발음 사전 (eSpeak NG)', m.espeak) +
+          mRow('화자 구분 모델', m.diar, '약 30MB') + mRow('받아 적기 모델 (Whisper)', m.whisper, '약 1.6GB') + mRow('발음 판정 모델 (wav2vec2)', m.phoneme, '약 1.3GB') +
+          (r.models ? '<p class="muted sm">모두 이 Mac 안에서 무료로 돌아가요.</p>'
+            : (!m.ffmpeg || !m.espeak ? '<p class="muted sm">ffmpeg·eSpeak NG가 없으면 <a href="#/install">설치 명령</a>을 터미널에서 다시 실행해 주세요.</p>' : '') +
+              '<button class="btn primary" data-models>모델 받기 (터미널 창이 열려요)</button>') +
+        '</section>' +
+        '<section class="card"><h3>② 리포트를 쓸 AI ' + ok(r.ai, '준비됨', '준비 필요') + '</h3>' +
+          '<p class="muted sm">교정 리포트는 내가 가진 AI 계정으로 써요. 하나만 고르면 돼요. AI에게는 <b>받아 적은 글만</b> 보내고 녹음 소리는 보내지 않아요. ' +
+          '[설치]·[로그인]을 누르면 터미널 창이 열려요. 거기서 끝낸 뒤 [연결 확인]을 눌러 주세요.</p>' +
+          '<div class="engs">' + engines + '</div>' +
+        '</section>' +
+        '<section class="card"><h3>③ 내 정보</h3>' +
+          '<label class="set-row">목표 <input type="text" maxlength="30" placeholder="예: 어학연수 시작" value="' + esc(s.goal_name) + '" data-s="goal_name"></label>' +
+          '<label class="set-row">목표 날짜 <input type="date" value="' + esc(s.goal_date) + '" data-s="goal_date"></label>' +
+          '<label class="set-row">수업 설명 <input type="text" maxlength="40" placeholder="예: 필리핀 선생님과의 화상 수업" value="' + esc(s.lesson_desc) + '" data-s="lesson_desc"></label>' +
+          '<label class="set-row">영어 수준 <select data-s="level">' + LEVELS.map(function (l) { return '<option' + (l === s.level ? ' selected' : '') + '>' + l + '</option>'; }).join('') + '</select></label>' +
+          '<p class="muted sm">목표 날짜를 넣으면 홈에 D-day가 보여요. 리포트를 쓸 때 AI에게 수준과 수업 설명을 알려 줘요.</p>' +
+          '<button class="btn" data-save>저장</button>' +
+        '</section>' +
+        '<section class="card"><h3>④ 수업 올리기 ' + ok(r.lesson, '수업 ' + st.lessons + '개', '아직 없음') + '</h3>' +
+          '<p class="muted sm">수업 녹음 파일(mp3, m4a …)을 끌어다 놓으면 받아 적기부터 리포트까지 자동으로 해요.</p>' +
+          '<a class="btn' + (r.models && r.ai ? ' primary' : '') + '" href="#/add">＋ 수업 올리기</a>' +
+        '</section>' +
+        '<button class="btn" data-reload>↻ 상태 다시 확인</button>';
+
+      $('[data-reload]', view).onclick = load;
+      var mb = $('[data-models]', view);
+      if (mb) mb.onclick = function () { SL.Studio.models().then(function () { SL.toast('터미널 창에서 모델을 받고 있어요. 끝나면 ↻를 눌러 주세요.', 4000); }); };
+      $$('input[name=eng]', view).forEach(function (r) {
+        r.onchange = function () { save({ engine: r.value }).then(load); };
+      });
+      $$('[data-eng]', view).forEach(function (b) {
+        b.onclick = function (e) {
+          e.preventDefault();
+          var a = b.getAttribute('data-eng').split('|'), msg = $('[data-eng-msg="' + a[0] + '"]', view);
+          if (a[1] === 'test') {
+            b.disabled = true; msg.textContent = '확인하는 중… (최대 2분)';
+            SL.Studio.engine(a[0], 'test').then(function (j) {
+              b.disabled = false;
+              msg.innerHTML = j.ok ? '<span class="good-txt">✓ ' + esc(j.message) + '</span>' : '<span class="red">' + esc(j.message || '연결하지 못했어요') + '</span>';
+            });
+            return;
+          }
+          SL.Studio.engine(a[0], a[1]).then(function () {
+            msg.textContent = '터미널 창이 열렸어요. 거기서 안내를 따라 끝낸 뒤 [' + (a[1] === 'install' ? '↻ 상태 다시 확인' : '연결 확인') + ']을 눌러 주세요.';
+          });
+        };
+      });
+      $('[data-save]', view).onclick = function () {
+        var o = {};
+        $$('[data-s]', view).forEach(function (el) { o[el.getAttribute('data-s')] = el.value; });
+        save(o).then(function (j) { if (j.ok) SL.toast('저장했어요'); });
+      };
+    }
+    function save(o) {
+      return SL.Studio.saveSettings(o).then(function (j) {
+        if (!j.ok) { SL.toast(j.error || '저장하지 못했어요', 3000); return j; }
+        SL.applySettings(j.settings);
+        // 단계 이름에 쓰는 AI 이름 등을 새로 받아 둔다
+        return fetch('api/ping', { cache: 'no-store' }).then(function (r) { return r.json(); })
+          .then(function (p) { SL.studio = p; return j; }, function () { return j; });
+      });
+    }
   };
 })(window.SL);
