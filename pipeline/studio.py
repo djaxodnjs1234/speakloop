@@ -9,12 +9,15 @@
 
 모드(common.MODE): 주인(.owner 있음)은 docs/ 데이터를 쓰고 올린다. 개인(다른 사람 설치)은 mydata/ 만 쓰고 올리지 않는다.
 보안: 127.0.0.1 에만 열고, Host·Origin 이 localhost 가 아니면 거절한다(다른 사이트가 몰래 부르지 못하게).
+      주인 모드는 바깥 문(127.0.0.1:8766)도 연다 — Tailscale Funnel 이 폰 · 공개 사이트 요청을 여기로 넘기고,
+      연결 열쇠가 맞아야 받는다(remote.py). 받는 일은 REMOTE_GET · REMOTE_POST · 진도 맞추기(sync.py)뿐.
 비용: 0원 — 로컬 모델 + 각자 이미 가진 AI 계정(claude -p / codex exec).
 """
 from __future__ import annotations
 
 import argparse
 import json
+import posixpath
 import re
 import subprocess
 import sys
@@ -34,6 +37,8 @@ from urllib.parse import parse_qs, unquote, urlparse
 from common import DATA, DOCS, LESSONS, MEDIA, MODE, OWNER, RECS, ROOT, USER, WORK, log, read_json
 from serve import Handler as StaticHandler
 import backup
+import remote
+import sync
 import report
 import settings
 import setup_models
@@ -42,6 +47,11 @@ PORT = 8765
 AUDIO_EXT = {".mp3", ".m4a", ".wav", ".aac", ".ogg", ".opus", ".flac", ".webm", ".mp4", ".mov", ".3gp", ".amr"}
 MAX_UPLOAD = 600 * 1024 * 1024
 MAX_RESTORE = 4 * 1024 * 1024 * 1024 - 1  # zip 한계(4GB)
+# 바깥 문(8766)에서 받는 일: 폰 · 공개 사이트에서 올리기 · 정밀 분석 · 진도 맞추기. 설정 · 설치는 이 Mac 에서만.
+REMOTE_GET = {"/api/ping", "/api/check", "/api/jobs", "/api/sync"}
+REMOTE_POST = {"/api/score", "/api/upload"}
+# 이 Mac 의 문(8765)은 프록시를 거친 요청을 받지 않는다 (Funnel 은 바깥 문으로만 넘긴다)
+FWD_HEADERS = ("X-Forwarded-For", "X-Forwarded-Host", "Forwarded", "Tailscale-Funnel-Request")
 
 
 def steps() -> list[tuple[str, str]]:
@@ -276,15 +286,55 @@ class Handler(StaticHandler):
             return str(DATA.joinpath(*parts[1:]))
         return real
 
+    REMOTE = False  # 바깥 문(8766, RemoteHandler)이면 True
+
+    def _forwarded(self) -> bool:
+        return any(self.headers.get(h) for h in FWD_HEADERS)
+
     def _local_only(self) -> bool:
         host = (self.headers.get("Host") or "").split(":")[0]
         origin = self.headers.get("Origin")
         ok_host = host in ("localhost", "127.0.0.1")
         ok_origin = origin is None or re.match(r"^http://(localhost|127\.0\.0\.1)(:\d+)?$", origin)
-        if not (ok_host and ok_origin):
+        if self.REMOTE or self._forwarded() or not (ok_host and ok_origin):
             self.send_error(403)
             return False
         return True
+
+    def _allowed(self) -> bool:
+        """이 Mac 의 문(8765)은 localhost 만, 바깥 문(8766)은 공개 사이트 Origin + 연결 열쇠."""
+        if not self.REMOTE:
+            return self._local_only()
+        origin = self.headers.get("Origin")
+        if origin and origin != remote.site_origin():
+            self.send_error(403)
+            return False
+        auth = self.headers.get("Authorization") or ""
+        k = auth[7:] if auth.startswith("Bearer ") else (parse_qs(urlparse(self.path).query).get("k") or [None])[0]
+        if not remote.check(k):
+            self._json({"error": "연결 열쇠가 맞지 않아요. Mac에서 QR 코드로 다시 연결해 주세요.",
+                        "app": "speakloop-studio", "need": "key"}, 401)
+            return False
+        return True
+
+    def end_headers(self):
+        if self.REMOTE:  # 공개 사이트(GitHub Pages)에서 부를 수 있게
+            origin = self.headers.get("Origin")
+            if origin and origin == remote.site_origin():
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Vary", "Origin")
+                self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
+                self.send_header("Access-Control-Max-Age", "600")
+        super().end_headers()
+
+    def do_OPTIONS(self):
+        origin = self.headers.get("Origin")
+        if not self.REMOTE or not origin or origin != remote.site_origin():
+            return self.send_error(403)
+        self.send_response(204)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def _json(self, obj, code: int = 200) -> None:
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -309,16 +359,27 @@ class Handler(StaticHandler):
         return b"".join(chunks)
 
     def do_GET(self):
-        if not self.path.startswith("/api/"):
-            return super().do_GET()
-        if not self._local_only():
-            return
         u = urlparse(self.path)
+        if self.REMOTE:
+            if not self._allowed():
+                return
+            # 화자 확인용 수업 음성만 (?k=열쇠, Range 지원). '..' 를 펴 본 뒤에도 media/<날짜>.m4a 여야 한다.
+            if re.match(r"^/media/\d{4}-\d{2}-\d{2}\.m4a$", posixpath.normpath(unquote(u.path))):
+                return StaticHandler.do_GET(self)
+            if u.path not in REMOTE_GET and not u.path.startswith("/api/takes/"):
+                return self._json({"error": "없는 주소"}, 404)
+        elif not u.path.startswith("/api/"):
+            if self._forwarded():
+                return self.send_error(403)
+            return super().do_GET()
+        elif not self._local_only():
+            return
         if u.path == "/api/ping":
             s = settings.load()
             eng = report.ENGINES[s["engine"]]
             return self._json({"ok": True, "app": "speakloop-studio", "scorer": bool(SCORER and SCORER.model),
-                               "mode": MODE, "settings": s, "engine": {"id": s["engine"], "label": eng["label"], "model": eng["model"]}})
+                               "mode": MODE, "settings": s, "engine": {"id": s["engine"], "label": eng["label"], "model": eng["model"]},
+                               "site": remote.site_url() if OWNER else None, "remote": self.REMOTE})
         if u.path == "/api/settings":
             return self._json(settings.load())
         if u.path == "/api/setup":
@@ -328,18 +389,78 @@ class Handler(StaticHandler):
         if u.path == "/api/jobs":
             js = sorted(JOBS.values(), key=lambda j: j.created, reverse=True)[:20]
             return self._json({"jobs": [j.view() for j in js]})
+        if u.path == "/api/sync":
+            return self._json(sync.get())
+        if u.path.startswith("/api/takes/"):
+            f = sync.take_file(u.path[len("/api/takes/"):])
+            if not f:
+                return self._json({"error": "없는 녹음"}, 404)
+            data = f[0].read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", f[1])
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            return self.wfile.write(data)
+        if u.path == "/api/remote":  # 폰 연결 상태 (이 Mac 에서만)
+            if not OWNER:
+                return self._json({"error": "사이트 주인 Mac에서만 돼요", "owner": False}, 409)
+            return self._json(remote.status(check_net=parse_qs(u.query).get("net") == ["1"]))
         self._json({"error": "없는 주소"}, 404)
 
-    def do_POST(self):
-        if not self._local_only():
+    def do_PUT(self):
+        if not self._allowed():
             return
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        try:
+            if u.path == "/api/sync":
+                body = self._body(sync.MAX_STATE)
+                if body is None:
+                    return
+                o = json.loads(body)
+                try:
+                    return self._json({"ok": True, "rev": sync.put_state(int(o.get("rev") or 0), o.get("state"))})
+                except sync.Conflict:
+                    return self._json({"error": "conflict"}, 409)
+            if u.path == "/api/takes":
+                blob = self._body(sync.MAX_TAKE)
+                if blob is None:
+                    return
+                rec = sync.put_take(q.get("item", ""), int(q.get("t") or 0), q.get("day", ""), float(q.get("dur") or 0),
+                                    self.headers.get("Content-Type", ""), blob)
+                return self._json({"ok": True, "take": rec})
+            self._json({"error": "없는 주소"}, 404)
+        except (ValueError, json.JSONDecodeError) as e:
+            self._json({"error": str(e)}, 400)
+
+    def do_POST(self):
+        if not self._allowed():
+            return
+        u = urlparse(self.path)
+        q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        if self.REMOTE and u.path not in REMOTE_POST and not re.match(r"^/api/jobs/\w+/(speaker|retry)$", u.path):
+            return self._json({"error": "이 일은 Mac에서만 해요"}, 403)
         try:
             if u.path == "/api/score":
                 return self._score(q)
             if u.path == "/api/upload":
                 return self._upload(q)
+            if u.path in ("/api/remote/on", "/api/remote/off", "/api/remote/newkey", "/api/remote/app"):
+                if not OWNER:
+                    return self._json({"error": "사이트 주인 Mac에서만 돼요"}, 409)
+                if u.path.endswith("/on"):
+                    remote.key()
+                    return self._json(remote.funnel_on())
+                if u.path.endswith("/off"):
+                    return self._json(remote.funnel_off())
+                if u.path.endswith("/app"):  # Tailscale 설치(터미널) · 열기(로그인)
+                    if q.get("do") == "install":
+                        open_terminal("Tailscale 설치", "brew install --cask tailscale-app && open -a Tailscale")
+                    else:
+                        subprocess.Popen(["open", "-a", "Tailscale"])
+                    return self._json({"ok": True})
+                remote.new_key()
+                return self._json({"ok": True})
             if u.path == "/api/restore":
                 return self._restore()
             if u.path == "/api/settings":
@@ -482,6 +603,11 @@ class Handler(StaticHandler):
             return self._json({"ok": True})
 
 
+class RemoteHandler(Handler):
+    """바깥 문(127.0.0.1:8766). Tailscale Funnel 이 넘겨 준 요청만 여기로 온다."""
+    REMOTE = True
+
+
 def load_scorer() -> None:
     global SCORER
     try:
@@ -501,6 +627,7 @@ def main() -> None:
     ap.add_argument("--no-push", dest="push", action="store_false", help="GitHub에 올리지 않음 (시험용)")
     ap.add_argument("--no-report", dest="report", action="store_false", help="Claude 리포트를 건너뜀 (시험용)")
     ap.add_argument("--no-browser", dest="browser", action="store_false")
+    ap.add_argument("--remote-port", type=int, default=remote.REMOTE_PORT, help="바깥 문 (주인 모드, Tailscale Funnel 이 여기로)")
     a = ap.parse_args()
     OPTS.push, OPTS.report = a.push, a.report
     if not OWNER:
@@ -515,6 +642,12 @@ def main() -> None:
     threading.Thread(target=load_scorer, daemon=True).start()
     ThreadingHTTPServer.daemon_threads = True
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), partial(Handler, directory=str(DOCS)))
+    if OWNER:  # 바깥 문: 연결 열쇠가 있어야만 받는다
+        try:
+            rsrv = ThreadingHTTPServer(("127.0.0.1", a.remote_port), partial(RemoteHandler, directory=str(DOCS)))
+            threading.Thread(target=rsrv.serve_forever, daemon=True).start()
+        except OSError as e:
+            log(f"바깥 문({a.remote_port})을 열지 못했어요: {e}")
     url = f"http://localhost:{a.port}/"
     print(f"\n  SpeakLoop 스튜디오 ({'주인' if OWNER else '개인'} 모드): {url}\n  (끝내려면 이 창을 닫거나 Ctrl+C)\n", flush=True)
     if a.browser:

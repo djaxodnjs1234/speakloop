@@ -4,7 +4,7 @@
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/djaxodnjs1234/speakloop/main/install.sh)"
 #
 # 하는 일: (없을 때만) Homebrew · ffmpeg · eSpeak NG · uv 설치 → ~/SpeakLoop 에 프로그램 받기(있으면 업데이트)
-#          → 파이썬 패키지 → 무료 모델 3개 → 바탕화면 바로가기 → 스튜디오 열기
+#          → 파이썬 패키지 → 무료 모델 3개 → 메뉴 막대 앱(mac/build.sh) → 열기
 # 다시 실행하면 업데이트예요. 내 수업(~/SpeakLoop/mydata)은 그대로 남아요.
 # 시험용 환경변수: SPEAKLOOP_DIR(설치 위치) SPEAKLOOP_REPO(받아 올 저장소) SPEAKLOOP_NO_OPEN=1 SPEAKLOOP_NO_DESKTOP=1
 set -euo pipefail
@@ -82,24 +82,26 @@ ok "패키지"
 say "무료 모델 받기 (받아 적기 · 발음 판정 · 화자 구분, 약 3GB)"
 uv run pipeline/setup_models.py
 
-# 7. 바탕화면 바로가기 · 열기 ------------------------------------------------------------------
-chmod +x "$DIR/SpeakLoop 스튜디오.command"
-if [ -z "${SPEAKLOOP_NO_DESKTOP:-}" ]; then
-  lnk="$HOME/Desktop/SpeakLoop 스튜디오.command"
-  if printf '#!/bin/zsh\nexec "%s"\n' "$DIR/SpeakLoop 스튜디오.command" > "$lnk" 2>/dev/null && chmod +x "$lnk"; then
-    ok "바탕화면에 'SpeakLoop 스튜디오'를 만들었어요"
-  else
-    warn "바탕화면에 바로가기를 만들지 못했어요. 대신 $DIR 폴더의 'SpeakLoop 스튜디오'를 더블클릭하세요."
-  fi
+# 7. 메뉴 막대 앱 (터미널 창 대신 화면 오른쪽 위에서 켜 두기) ----------------------------------
+chmod +x "$DIR/SpeakLoop 스튜디오.command" "$DIR/mac/build.sh"
+say "메뉴 막대 앱 만들기"
+old="$HOME/Desktop/SpeakLoop 스튜디오.command"   # 예전 버전이 만든 바로가기
+[ -f "$old" ] && grep -q "SpeakLoop 스튜디오.command" "$old" 2>/dev/null && rm -f "$old"
+if [ -n "${SPEAKLOOP_NO_DESKTOP:-}" ]; then app_ok=""; elif "$DIR/mac/build.sh" --no-open; then app_ok=1; else app_ok=""; fi
+if [ -n "$app_ok" ]; then
+  ok "메뉴 막대 앱: ~/Applications/SpeakLoop (바탕화면에도 있어요)"
+else
+  warn "메뉴 막대 앱을 만들지 못했어요. 대신 $DIR 폴더의 'SpeakLoop 스튜디오'를 더블클릭하세요."
 fi
 
 trap - ERR
 echo ""
 printf '\033[1;32m✓ 설치 끝!\033[0m\n'
-echo "  1) 바탕화면의 'SpeakLoop 스튜디오'를 더블클릭하면 브라우저에 스튜디오가 열려요."
+echo "  1) 화면 오른쪽 위 메뉴 막대에 SpeakLoop 아이콘이 생겨요. 로그인할 때 자동으로 켜져요."
+echo "     [SpeakLoop 열기]를 누르면 브라우저에 스튜디오가 열려요. (꺼져 있으면 바탕화면의 SpeakLoop 더블클릭)"
 echo "  2) 처음에는 '시작하기'에서 리포트를 쓸 AI(Claude 또는 ChatGPT)를 고르고 로그인해요."
 echo "  3) 수업 녹음 파일을 끌어다 놓으면 끝! 업데이트는 같은 명령을 다시 실행하면 돼요."
 echo ""
 if [ -z "${SPEAKLOOP_NO_OPEN:-}" ]; then
-  open "$DIR/SpeakLoop 스튜디오.command"
+  if [ -n "$app_ok" ]; then open "$HOME/Applications/SpeakLoop.app"; else open "$DIR/SpeakLoop 스튜디오.command"; fi
 fi

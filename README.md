@@ -113,23 +113,45 @@
 
 ## 4. 새 수업 추가
 
-### 가장 쉬운 방법: SpeakLoop 스튜디오 (💻 내 PC 모드)
+### 가장 쉬운 방법: SpeakLoop 메뉴 막대 앱 (💻 내 PC 모드)
 
-1. Finder에서 `~/Github/speakloop/SpeakLoop 스튜디오.command`를 **더블클릭**해요.
-   - 터미널 창이 뜨고 브라우저에 http://localhost:8765 가 열려요. 처음엔 발음 모델을 불러오느라 20초쯤 걸려요.
-   - 처음 한 번은 macOS가 "확인되지 않은 개발자" 경고를 낼 수 있어요. 그러면 파일을 **오른쪽 클릭 → 열기**로 여세요.
-2. **수업 → ＋ 수업 추가**에서 녹음 파일을 **끌어다 놓기**(또는 눌러서 고르기).
-   - 파일 이름에 날짜가 없으면 날짜를 물어봐요.
+1. 화면 오른쪽 위 **메뉴 막대의 SpeakLoop 아이콘**(파형 모양)이 스튜디오예요. Mac에 로그인하면 자동으로 켜져요.
+   - 꺼져 있으면 바탕화면이나 `~/Applications`의 **SpeakLoop**를 더블클릭해요. 터미널 창은 필요 없어요.
+   - 앱은 `mac/build.sh`로 만들어요(`mac/SpeakLoop.swift`). 뒤에서 `pipeline/studio.py --no-browser`를 켜 두고, 기록은 `~/Library/Logs/SpeakLoop/studio.log`에 남겨요.
+   - 충전 중이면 스튜디오가 켜진 동안 Mac이 잠들지 않아요(`caffeinate -s`). 배터리일 때는 평소대로예요.
+2. 메뉴에서 **＋ 수업 올리기** → 녹음 파일을 **끌어다 놓기**(또는 눌러서 고르기). 파일 이름에 날짜가 없으면 날짜를 물어봐요.
 3. 자동으로 진행돼요: 받아 적기·화자 구분·발음 분석 → (누가 나인지 애매하면 ▶로 들어 보고 확인) → 교정 리포트(`report.py`, 고른 AI) → GitHub에 올리기.
-   - 한 수업에 5~10분이에요. 끝나면 1~2분 뒤 폰에서도 보여요.
-4. 다 쓰면 터미널 창을 닫아요.
+   - 한 수업에 5~10분이에요. 메뉴 막대 아이콘 옆에 "처리 중"이 보여요. 끝나면 1~2분 뒤 폰에서도 보여요.
+4. 처음 켰는데 리포트 AI가 준비 안 됐으면 **설정(`#/setup`)**이 저절로 열려요. 메뉴에도 ⚠️로 보이고, Claude 로그인이 7일 안에 끝나면 미리 알려 줘요.
 
-- 이 창(localhost)에서만 업로드와 발음 정밀 분석이 켜져요. 폰이나 공개 주소에서는 같은 화면이 "💻 내 PC에서만"으로 잠겨 보여요.
+- `SpeakLoop 스튜디오.command`(터미널 창)로 켜도 돼요. 메뉴 막대 앱은 이미 켜진 스튜디오에 그대로 붙어요.
 - 비용은 0원이에요. Mac의 무료 모델과 이미 쓰고 있는 Claude Code만 써요.
-- 보안: 스튜디오는 이 Mac 안(127.0.0.1)에서만 열리고, 다른 사이트에서 오는 요청은 거절해요.
-- 진도·내 녹음은 주소마다 따로 저장돼요. 스튜디오 창(localhost)의 연습 기록은 폰·공개 주소와 섞이지 않아요(필요하면 기록 탭의 내보내기 → 가져오기).
 - 시험용: `uv run pipeline/studio.py --no-push --no-report` (GitHub에 올리지 않고 리포트도 건너뜀)
-- 리포트 AI와 D-day는 **기록 → ⚙️ 스튜디오 설정**(`#/setup`)에서 바꿔요.
+
+### 📱 폰 · 공개 사이트에서도 올리기 · 정밀 분석 (내 Mac과 연결)
+
+Mac이 켜져 있으면 **공개 사이트(폰 포함)에서도** 수업 녹음 올리기와 정밀 발음 분석이 돼요. 진도와 내 녹음도 Mac을 통해 폰 · Mac에서 똑같이 맞춰져요.
+
+1. 처음 한 번: 메뉴 막대 SpeakLoop → **📱 폰 연결 설정하기**(`#/connect`)
+   - ① Tailscale 설치(무료 개인 요금제, `brew install --cask tailscale-app`) → ② 로그인 → ③ 바깥 연결 켜기(`tailscale funnel --bg 8766`, 처음이면 Tailscale 웹에서 허용)
+2. 메뉴 막대 SpeakLoop → **📱 폰 연결 (QR 코드)** → 폰 카메라로 찍으면 끝. 이 Mac 브라우저도 `#/connect`의 버튼으로 같은 연결을 쓸 수 있어요.
+
+- 구조: 스튜디오가 문을 두 개 열어요. `127.0.0.1:8765`는 이 Mac 브라우저 전용, `127.0.0.1:8766`은 바깥 전용이에요.
+  - Tailscale Funnel이 `https://<이 Mac>.ts.net`을 8766으로 넘겨요.
+  - 8766은 **연결 열쇠**(`pipeline/profile/remote.json`, QR 안)가 맞고 Origin이 공개 사이트일 때만 받아요(`pipeline/remote.py`).
+  - 받는 일: 핑, 올리기, 작업 보기, 화자 확인, 정밀 분석, 진도 맞추기, 화자 확인용 수업 음성. 설정 · 설치 · 로그인은 이 Mac에서만 해요.
+- 열쇠를 잃어버렸으면 `#/connect`의 **새 열쇠**를 눌러요. 예전 연결이 모두 끊겨요.
+- **진도 맞추기**(`docs/js/remote.js`의 `SL.Sync`, `pipeline/sync.py`): 연결된 기기는 진도와 내 녹음을 Mac(`pipeline/profile/sync/`)에 모아요.
+  - 두 기기의 기록은 합쳐요. 단어 카드는 더 많이 연습한 쪽, 날짜별 횟수는 큰 쪽을 써요.
+  - Mac이 꺼져 있을 때 한 연습은 그 기기에 두었다가 다음에 붙을 때 합쳐요. 기기별 설정(효과음 등)은 맞추지 않아요.
+- Mac이 꺼져 있거나 잠들면 그 두 기능만 "💻 Mac 꺼져 있음"으로 잠기고, 수업 보기 · 연습은 그대로 돼요.
+- 폰 연결은 사이트 주인 Mac(주인 모드)만 돼요.
+
+### 🎤 마이크 허용 안내 (`docs/js/recorder.js`의 `SL.Mic`)
+
+- 녹음 버튼을 누르고 허용 창을 기다리는 동안 화면에 "주소창 왼쪽(폰은 화면)에 뜬 창에서 [허용]" 안내가 떠요. **창이 안 보여요** 버튼도 있어요.
+- 실패하면 원인별로 푸는 방법을 보여 줘요: 사이트에서 막힘 · Mac/폰 설정에서 막힘 · 창을 닫음 · 마이크 없음 · 다른 앱이 씀 · http 주소 · 카카오톡 안 브라우저(→ Chrome/Safari로 열기).
+- 기록 탭의 **🎤 마이크 확인**으로 미리 확인할 수 있어요.
 
 ### 다른 사람이 자기 Mac에서 쓰기
 
@@ -143,7 +165,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/djaxodnjs1234/speakloop/
 - `install.sh`가 하는 일 (이미 된 단계는 건너뛰어서, 다시 실행하면 업데이트):
   1. Homebrew · ffmpeg · eSpeak NG · uv 설치 (없을 때만, Homebrew는 Mac 비밀번호를 한 번 물어요)
   2. `~/SpeakLoop`에 이 저장소를 받고(있으면 `git pull`), `uv sync --no-dev`
-  3. 무료 모델 받기(`pipeline/setup_models.py`), 바탕화면에 **SpeakLoop 스튜디오** 바로가기, 스튜디오 열기
+  3. 무료 모델 받기(`pipeline/setup_models.py`), **메뉴 막대 앱** 만들기(`mac/build.sh` → `~/Applications/SpeakLoop`, 바탕화면에도), 열기
 - 처음 열면 **🚀 시작하기**(`#/setup`)에서 모델 상태를 보고, 리포트 AI를 골라 [설치]·[로그인]·[연결 확인]을 해요.
 - **개인 모드**: 저장소 루트에 `.owner` 파일이 없으면 모든 데이터(수업·음성·목소리 프로필·설정)를 `mydata/`에만 쓰고, GitHub에 올리지 않아요.
   이 사이트 주인의 Mac에만 `.owner`가 있어요(git 제외). 그래서 다른 사람의 수업이 이 사이트에 섞일 일이 없어요.
@@ -203,11 +225,13 @@ Whisper·음소 모델(약 3GB)은 처음 실행할 때 자동으로 받아요.
 pipeline/   process.py(전체 처리) audio · transcribe · diarize · segment · phonemes · patterns · stats · index
             dump.py(리포트용 스크립트 출력) validate.py(리포트 검사) calibrate.py(오탐률 점검) serve.py(미리 보기)
             studio.py(내 PC 모드 서버: 업로드·작업 대기열·발음 채점·시작하기 API) scoring.py(연습 녹음 음소 채점)
+            remote.py(폰 연결: 바깥 문 8766 · 연결 열쇠 · Tailscale Funnel) sync.py(진도 · 내 녹음 맞추기) backup.py(가져오기의 수업 풀기)
             report.py(리포트 AI 엔진: Claude·ChatGPT) report_prompt.md(리포트 규칙) settings.py(스튜디오 설정) setup_models.py(모델 받기)
-SpeakLoop 스튜디오.command   더블클릭으로 스튜디오 켜기
+mac/        SpeakLoop.swift(메뉴 막대 앱) · build.sh(→ ~/Applications/SpeakLoop.app)
+SpeakLoop 스튜디오.command   터미널 창으로 스튜디오 켜기 (메뉴 막대 앱 대신 쓸 때)
 install.sh  다른 사람의 Mac에 한 줄 설치 (개인 모드: 데이터는 mydata/)
 .claude/commands/   analyze-lesson.md · add-lesson.md
-docs/       웹앱 (빌드 없음) index.html · style.css · app.js · js/(core·voice·recorder·practice·player·studio) · sw.js
+docs/       웹앱 (빌드 없음) index.html · style.css · app.js · js/(core·voice·recorder·practice·player·studio·backup·remote) · sw.js
             data/lessons.json(목록) · data/deck.json(연습 항목) · data/patterns.js(발음 패턴 설명)
             data/lessons/<날짜>/ transcript.json · pron.json · analysis.json
             media/<날짜>.m4a

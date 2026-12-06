@@ -10,8 +10,11 @@
   'use strict';
   var $ = SL.$, $$ = SL.$$, esc = SL.esc;
 
+  /* 이 Mac 창이면 같은 주소, 폰 · 공개 사이트면 연결한 Mac 주소(+ 연결 열쇠)로 부른다 (core.js SL.Remote) */
   function api(path, opts) {
-    return fetch('api/' + path, opts).then(function (r) {
+    opts = opts || {};
+    opts.headers = SL.Remote.headers(opts.headers);
+    return fetch(SL.Remote.url('api/' + path), opts).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { j._status = r.status; return j; });
     });
   }
@@ -26,7 +29,8 @@
     upload: function (file, date, overwrite, onProgress) {
       return new Promise(function (res, rej) {
         var x = new XMLHttpRequest();
-        x.open('POST', 'api/upload?name=' + encodeURIComponent(file.name) + (date ? '&date=' + date : '') + (overwrite ? '&overwrite=1' : ''));
+        x.open('POST', SL.Remote.url('api/upload?name=' + encodeURIComponent(file.name) + (date ? '&date=' + date : '') + (overwrite ? '&overwrite=1' : '')));
+        if (SL.Remote.key) x.setRequestHeader('Authorization', 'Bearer ' + SL.Remote.key);
         x.upload.onprogress = function (e) { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
         x.onload = function () { var j = {}; try { j = JSON.parse(x.responseText); } catch (e) { /* 무시 */ } j._status = x.status; res(j); };
         x.onerror = function () { rej(new Error('network')); };
@@ -45,10 +49,16 @@
 
   var UI = SL.StudioUI = {};
 
-  /* ---------------- 잠금 안내 (폰·공개 사이트) ---------------- */
+  /* ---------------- 잠금 안내 (내 Mac 과 연결 안 됨) ----------------
+     연결한 적 있는데 Mac 이 응답 없으면 '꺼져 있음' + 다시 연결, 아니면 연결 · 설치 안내 */
   UI.lock = function (title, desc) {
-    return '<div class="pc-lock"><div class="pc-lock-h">' + title + ' <span class="pc-badge off">💻 내 PC에서만</span></div>' +
-      '<p class="muted sm">' + desc + '</p><a class="more left" href="#/install">내 Mac에 설치해서 쓰기 →</a></div>';
+    if (SL.remoteDown) {
+      return '<div class="pc-lock"><div class="pc-lock-h">' + title + ' <span class="pc-badge off">💻 Mac 꺼져 있음</span></div>' +
+        '<p class="muted sm">연결한 Mac이 꺼져 있거나 잠들어 있어요. Mac에서 메뉴 막대의 <b>SpeakLoop</b>를 켜 두면 여기서 바로 돼요.</p>' +
+        '<button class="btn sm" data-reconnect>↻ 다시 연결</button></div>';
+    }
+    return '<div class="pc-lock"><div class="pc-lock-h">' + title + ' <span class="pc-badge off">💻 내 Mac 필요</span></div>' +
+      '<p class="muted sm">' + desc + '</p><a class="more left" href="#/connect">📱 내 Mac과 연결하기 →</a></div>';
   };
 
   /* ---------------- 연습 녹음 발음 정밀 분석 ---------------- */
@@ -105,7 +115,7 @@
     el.hidden = false;
     el.innerHTML = '<div class="pa-h">🔬 내 발음 분석 <span class="pc-badge">💻 내 PC</span></div><p class="sr-listen">소리 하나하나 분석하는 중…</p>';
     return SL.Studio.score(blob, text, mime).then(function (r) { if (el.isConnected) UI.render(el, r, pats); })
-      .catch(function () { if (el.isConnected) UI.render(el, { ok: false, error: '스튜디오에 연결하지 못했어요. 스튜디오 창이 켜져 있는지 확인해 주세요.' }); });
+      .catch(function () { if (el.isConnected) UI.render(el, { ok: false, error: 'Mac에 연결하지 못했어요. Mac의 SpeakLoop가 켜져 있는지 확인해 주세요.' }); });
   };
 
   /* ---------------- #/add 수업 추가 ---------------- */
@@ -121,7 +131,7 @@
     if (!SL.local) {
       view.innerHTML = head + '<section class="card">' +
         '<div class="drop disabled"><div class="drop-ico">📂</div><b>녹음 파일을 여기에 끌어다 놓기</b></div>' +
-        UI.lock('수업 녹음 올리기', 'Mac에서 <b>SpeakLoop 스튜디오</b>를 켜면 열리는 창(localhost:8765)에서 올릴 수 있어요. 녹음 처리는 Mac의 무료 모델로 해서 비용이 들지 않아요.') +
+        UI.lock('수업 녹음 올리기', '녹음 처리는 내 Mac이 무료 모델로 해요. Mac에서 <b>SpeakLoop</b>를 켜 두고 이 기기를 연결하면 여기(웹)서 바로 올릴 수 있어요.') +
         '</section>';
       return;
     }
@@ -131,7 +141,8 @@
           '<div class="drop-ico">📂</div><b>녹음 파일을 여기에 끌어다 놓기</b>' +
           '<span class="muted sm">또는 눌러서 고르기 · mp3, m4a, wav … 여러 개도 돼요</span></label>' +
         '<div data-pending></div>' +
-        '<p class="muted sm">파일 이름에 날짜(예: 2026-12-04)가 있으면 그 날짜 수업이 돼요. 한 수업에 5~10분 걸리니 이 창과 Mac을 켜 두세요. ' +
+        '<p class="muted sm">파일 이름에 날짜(예: 2026-12-04)가 있으면 그 날짜 수업이 돼요. 한 수업에 5~10분 걸려요. ' +
+          (SL.remote ? '올린 뒤에는 이 화면을 닫아도 Mac이 계속 처리해요(Mac은 켜 두세요). ' : '이 창과 Mac을 켜 두세요. ') +
           (personal ? '수업과 녹음은 이 Mac에만 저장되고, 이 창에서 듣고 연습해요. <a href="#/setup">⚙️ 시작하기 · 설정</a>' : '끝나면 GitHub에 자동으로 올라가 폰에서도 보여요.') + '</p>' +
       '</section>' +
       '<div data-jobs></div>';
@@ -216,7 +227,7 @@
       $$('[data-swap]', el).forEach(function (b) { b.onclick = function () { answer(b.getAttribute('data-swap'), true); }; });
       $$('[data-retry]', el).forEach(function (b) { b.onclick = function () { SL.Studio.retry(b.getAttribute('data-retry')).then(refresh); }; });
       $$('[data-clip]', el).forEach(function (b) {
-        b.onclick = function () { var a = b.getAttribute('data-clip').split('|'); SL.Clip.play(a[0], +a[1], +a[2], { pad: 0.1 }); };
+        b.onclick = function () { var a = b.getAttribute('data-clip').split('|'); SL.Clip.play(a[0], +a[1], +a[2], { pad: 0.1, src: SL.Remote.media(a[0]) }); };
       });
     }
     function answer(id, swap) {
@@ -250,7 +261,9 @@
       if (j.status === 'done') {
         var r = j.result || {};
         h += '<p class="good-txt">✓ ' + (personal ? '수업을 추가했어요' : '사이트에 추가했어요') + (r.me_ratio != null ? ' · 내 발화 ' + Math.round(r.me_ratio * 100) + '%' : '') +
-          (r.corrections ? ' · 고칠 점 ' + r.corrections + '개' : '') + '</p><a class="btn primary" href="#/lesson/' + j.lid + '">수업 열기 →</a>';
+          (r.corrections ? ' · 고칠 점 ' + r.corrections + '개' : '') + '</p>' +
+          (SL.remote ? '<p class="muted sm">사이트에 반영되기까지 1~2분 걸려요. 안 열리면 잠시 뒤 다시 눌러 주세요.</p>' : '') +
+          '<a class="btn primary" href="#/lesson/' + j.lid + '">수업 열기 →</a>';
       }
       if (j.log && j.log.length && j.status !== 'done') {
         h += '<details class="job-log"><summary>진행 기록</summary><pre>' + esc(j.log.join('\n')) + '</pre></details>';
@@ -268,6 +281,11 @@
       '<p class="muted">' + (personal ? '이 Mac에서 수업을 올리려면 아래를 차례로 준비해요. 한 번만 하면 돼요.' : '리포트 AI와 목표(D-day) 같은 스튜디오 설정이에요.') + '</p></header>';
     if (!SL.local) {
       view.innerHTML = head + '<section class="card">' + UI.lock('시작하기 · 설정', 'Mac에 SpeakLoop 스튜디오를 설치하면 이 화면에서 준비 상태와 리포트 AI를 고를 수 있어요.') + '</section>';
+      return;
+    }
+    if (SL.remote) {  // 설치 · 로그인은 Mac 에 터미널 창을 여는 일이라 Mac 앞에서 한다
+      view.innerHTML = head + '<section class="card"><p>✓ 내 Mac과 연결되어 있어요.</p>' +
+        '<p class="muted sm">리포트 AI · 목표 같은 설정은 Mac에서 해요. Mac 메뉴 막대의 <b>SpeakLoop</b> → <b>설정 · 리포트 AI</b>를 눌러 주세요.</p></section>';
       return;
     }
     view.innerHTML = head + '<p class="muted">확인하는 중…</p>';
@@ -355,8 +373,7 @@
         if (!j.ok) { SL.toast(j.error || '저장하지 못했어요', 3000); return j; }
         SL.applySettings(j.settings);
         // 단계 이름에 쓰는 AI 이름 등을 새로 받아 둔다
-        return fetch('api/ping', { cache: 'no-store' }).then(function (r) { return r.json(); })
-          .then(function (p) { SL.studio = p; return j; }, function () { return j; });
+        return SL.pingStudio(SL.Remote.base, SL.Remote.key).then(function (p) { if (p) SL.studio = p; return j; });
       });
     }
   };

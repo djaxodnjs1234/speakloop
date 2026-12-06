@@ -8,7 +8,7 @@ window.SL = window.SL || {};
   'use strict';
 
   var CONFIG = SL.CONFIG = {
-    APP_VERSION: '1.3.0',
+    APP_VERSION: '1.4.0',
     PROGRAM_START: '2027-01-04',     // UVic 수업 시작일 (D-day). 스튜디오에서는 설정값으로 바뀐다 (비우면 D-day 숨김)
     PROGRAM_NAME: 'UVic 수업 시작',
     LESSON_DESC: '필리핀 선생님과의 화상 수업',
@@ -188,17 +188,49 @@ window.SL = window.SL || {};
     CONFIG.PROGRAM_START = st.goal_date || '';
     CONFIG.LESSON_DESC = st.lesson_desc || '선생님과의 영어 수업';
   };
-  SL.localReady = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
-    ? fetch('api/ping', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (j) {
-          SL.local = !!(j && j.app === 'speakloop-studio');
-          if (SL.local) { SL.studio = j; SL.mode = j.mode || 'owner'; SL.applySettings(j.settings); }
-        }).catch(function () { /* 그냥 미리보기 서버 */ })
-    : Promise.resolve()
-  ).then(function () {
-    document.documentElement.classList.toggle('pc-mode', SL.local);
-    if (SL.local) document.title = 'SpeakLoop 스튜디오';
-  });
+  /* 원격 연결 (폰 · 공개 사이트 → 내 Mac): Mac 메뉴 막대 앱의 QR(#/pair)로 받은 { url, key }.
+     스튜디오 API 는 SL.Remote.url('api/…') 로 부르고 SL.Remote.headers() 를 붙인다.
+     SL.local  = 스튜디오 기능(올리기 · 정밀 분석)을 쓸 수 있음 (이 Mac 창이든 원격이든)
+     SL.remote = 원격으로 붙음 · SL.remoteDown = 연결 정보는 있는데 Mac 이 응답 없음(꺼짐 · 잠듦) */
+  var REMOTE_KEY = 'speakloop.remote.v1';
+  SL.Remote = {
+    base: '', key: null,
+    cfg: function () { return store.get(REMOTE_KEY); },
+    save: function (c) { if (c) store.set(REMOTE_KEY, c); else store.remove(REMOTE_KEY); },
+    url: function (path) { return SL.Remote.base + path; },
+    headers: function (h) { h = h || {}; if (SL.Remote.key) h.Authorization = 'Bearer ' + SL.Remote.key; return h; },
+    media: function (lid) { return SL.Remote.base + 'media/' + lid + '.m4a' + (SL.Remote.key ? '?k=' + encodeURIComponent(SL.Remote.key) : ''); }
+  };
+  SL.remote = false;
+  SL.remoteDown = false;
+  SL.pingStudio = function (base, key, ms) {
+    var ctl = window.AbortController ? new AbortController() : null;
+    var t = ctl ? setTimeout(function () { ctl.abort(); }, ms || 4000) : 0;
+    return fetch(base + 'api/ping', { cache: 'no-store', headers: key ? { Authorization: 'Bearer ' + key } : {}, signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+      .then(function (j) { clearTimeout(t); return j && j.app === 'speakloop-studio' ? j : null; });
+  };
+  function useStudio(j, base, key) {
+    SL.local = true; SL.remote = !!key; SL.remoteDown = false;
+    SL.studio = j; SL.mode = j.mode || 'owner';
+    SL.Remote.base = base; SL.Remote.key = key || null;
+    SL.applySettings(j.settings);
+  }
+  /* 원격 Mac 에 (다시) 붙기. 반환: 붙었나 */
+  SL.connect = function () {
+    var c = SL.Remote.cfg();
+    if (!c || !c.url || !c.key) return Promise.resolve(false);
+    return SL.pingStudio(c.url, c.key, 4000).then(function (j) {
+      if (j) { useStudio(j, c.url, c.key); return true; }
+      SL.remoteDown = true; return false;
+    });
+  };
+  SL.localReady = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? SL.pingStudio('', null, 3000) : Promise.resolve(null))
+    .then(function (j) { if (j) useStudio(j, '', null); else return SL.connect(); })
+    .then(function () {
+      document.documentElement.classList.toggle('pc-mode', SL.local);
+      if (SL.local && !SL.remote) document.title = 'SpeakLoop 스튜디오';
+    });
   SL.PATTERNS = window.PATTERNS || [];
   SL.PAT = {}; SL.PATTERNS.forEach(function (p) { SL.PAT[p.id] = p; });
   SL.patName = function (id) { return (SL.PAT[id] && SL.PAT[id].name) || id; };

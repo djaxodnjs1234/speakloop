@@ -8,13 +8,19 @@
   - 중간 결과는 `work/<날짜>/`에 캐시한다: whisper.json, diar.json, meta.json(나=화자 번호), speakers.npz
   - `--force`를 주면 다시 만든다.
 - `docs/`: GitHub Pages로 나가는 정적 웹앱. 빌드·프레임워크가 없고 전역 `window.SL`을 쓴다.
-  - 스크립트 순서: patterns.js → core → voice → recorder → practice → player → studio → backup → app
+  - 스크립트 순서: patterns.js → core → voice → recorder → practice → player → studio → backup → remote → app
   - 기록 탭 내보내기/가져오기(`js/backup.js`): zip 하나에 진도 + 내 녹음(IndexedDB). 개인 모드 스튜디오에서만 수업(`lessons/<id>/*.json`, `media/<id>.m4a`)과 설정까지 담고, 가져올 때 수업은 `/api/restore` → `pipeline/backup.py`가 풀어 `index.rebuild()`. 예전 진도 `.json`도 가져올 수 있다.
 - **내 PC 모드(스튜디오)**: `pipeline/studio.py`가 127.0.0.1:8765에서 `docs/`와 `/api/*`를 함께 연다.
   - 프런트는 호스트가 localhost/127.0.0.1일 때만 `api/ping`으로 확인해 `SL.local=true`로 켠다(`SL.localReady`).
   - 켜지면 `#/add` 업로드(끌어다 놓기 → process.py → 화자 확인 → `claude -p`로 analyze-lesson → validate → commit/push)와 연습 녹음 발음 채점(`pipeline/scoring.py`, `/api/score`)이 열린다.
   - 그 밖(GitHub Pages, 폰)에서는 같은 자리에 `SL.StudioUI.lock()` 안내를 보인다.
   - Host·Origin 검사로 localhost 밖 요청은 403으로 막는다. 시험할 때는 `--no-push --no-report`를 쓴다.
+- **메뉴 막대 앱** (`mac/SpeakLoop.swift`, `mac/build.sh` → `~/Applications/SpeakLoop.app`): 스튜디오를 터미널 없이 뒤에서 켜 두고(`studio.py --no-browser`, 기록은 `~/Library/Logs/SpeakLoop/studio.log`), 상태 · 폰 연결 QR(CoreImage) · 리포트 AI 상태를 보여 준다. 로그인 항목으로 자동 시작. Swift 를 고치면 `./mac/build.sh`로 다시 설치한다.
+- **폰 연결 (주인 모드만)** (`pipeline/remote.py`, `docs/js/remote.js`): 스튜디오가 바깥 문 127.0.0.1:8766 을 따로 연다. Tailscale Funnel 이 `https://<Mac>.ts.net` → 8766. 8766 은 연결 열쇠(`PROFILE/remote.json`) + 공개 사이트 Origin 만 받고, `REMOTE_GET`·`REMOTE_POST`·진도 맞추기·화자 확인 음성만 연다. 8765 는 프록시 헤더가 있으면 거절한다.
+  - 프런트: `SL.Remote`(core.js: 주소 · 열쇠 · `url()` · `headers()`), `SL.local`=스튜디오 기능 있음, `SL.remote`=원격으로 붙음, `SL.remoteDown`=Mac 응답 없음. 스튜디오 API 는 꼭 `SL.Remote.url('api/…')` + `SL.Remote.headers()`로 부른다.
+  - 진도 맞추기 `SL.Sync`(remote.js) ↔ `pipeline/sync.py`(`PROFILE/sync/`): 합치기는 화면이 하고 서버는 rev 로 엇갈림만 막는다(409).
+  - 시험: `SPEAKLOOP_SITE_URL`(받을 Origin) · `SPEAKLOOP_REMOTE_URL`(Tailscale 없이 바깥 주소로 볼 곳) · `--remote-port`. 진짜 `pipeline/profile`을 건드리지 않게 `.owner`를 둔 임시 복사본에서 시험한다.
+- **마이크 권한 안내** `SL.Mic`(recorder.js): 녹음은 `SL.Rec.start` 대신 `SL.Mic.start`로 시작한다(허용 창 안내 · 원인별 푸는 방법).
 - **주인 모드 / 개인 모드** (`pipeline/common.py`의 `OWNER`·`MODE`): 루트에 `.owner`(git 제외)가 있으면 주인 — 이 Mac. `docs/data`·`docs/media`에 쓰고 스튜디오가 GitHub에 올린다.
   - 없으면 개인 모드: 다른 사람이 `install.sh`로 설치한 경우. 모든 데이터를 `mydata/`(git 제외)에 쓰고, 스튜디오가 `data/lessons*`·`media/` 요청을 거기서 준다. 올리기 단계 없음.
   - 경로는 `common.py`의 `DATA`·`LESSONS`·`MEDIA`·`WORK`·`RECS`·`PROFILE`·`SETTINGS`만 쓴다. `docs/data`를 코드에 직접 적지 않는다.

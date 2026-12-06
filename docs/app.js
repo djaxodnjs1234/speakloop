@@ -17,7 +17,7 @@
   function ddayLine() {
     var d = dday();
     if (!d && !SL.local) return '';
-    return '<div class="dday">' + (SL.local ? '<span class="pc-badge">💻 내 PC</span> ' : '') + (d ? esc(SL.CONFIG.PROGRAM_NAME) + ' <b>' + d + '</b>' : '') + '</div>';
+    return '<div class="dday">' + (SL.local ? '<span class="pc-badge">💻 ' + (SL.remote ? 'Mac 연결됨' : '내 PC') + '</span> ' : '') + (d ? esc(SL.CONFIG.PROGRAM_NAME) + ' <b>' + d + '</b>' : '') + '</div>';
   }
   function pct(v) { return Math.round((v || 0) * 100) + '%'; }
 
@@ -288,11 +288,13 @@
           '<label class="set-row">원어민 발음 우선 지역 <select data-set="region"><option value="ca"' + (s.settings.region === 'ca' ? ' selected' : '') + '>캐나다 → 미국</option><option value="us"' + (s.settings.region === 'us' ? ' selected' : '') + '>미국 → 캐나다</option></select></label>' +
           '<label class="set-row">효과음 <input type="checkbox" data-set="sfx"' + (s.settings.sfx ? ' checked' : '') + '></label>' +
           '<label class="set-row">음성인식 채점' + (SL.SR.available() ? '' : ' <small class="muted">(이 브라우저 미지원)</small>') + ' <input type="checkbox" data-set="sr"' + (s.settings.sr ? ' checked' : '') + '></label>' +
+          '<div class="set-btns"><button class="btn" data-mic>🎤 마이크 확인</button></div>' +
           '<div class="set-btns"><button class="btn" data-export>⬇️ 내보내기</button><button class="btn" data-import>⬆️ 가져오기</button><input type="file" accept=".zip,.json,application/zip,application/json" data-file hidden></div>' +
           '<p class="muted sm">' + (SL.Backup.withLessons()
             ? '진도 · 내 녹음 · 이 Mac의 수업(받아 적기 · 발음 분석 · 리포트 · 음성)을 파일 하나로 내보내요. 다른 Mac의 SpeakLoop 스튜디오에서 가져오면 그대로 옮겨져요.'
             : '진도와 내 녹음은 이 기기(브라우저)에만 저장돼요. 폰 ↔ Mac은 내보내기 → 가져오기로 옮기세요. 수업 · 리포트는 사이트에 있어서 어디서나 그대로 보여요.') + '</p>' +
-          (SL.local ? '<a class="more left" href="#/setup">⚙️ ' + (SL.mode === 'personal' ? '시작하기 · 스튜디오 설정' : '스튜디오 설정 (리포트 AI · D-day)') + '</a>' : '') +
+          (SL.mode === 'personal' ? '' : '<a class="more left" href="#/connect">📱 ' + (SL.remote ? '내 Mac과 연결됨' : SL.local ? '폰 연결 (바깥에서도 쓰기)' : '내 Mac과 연결하기 (올리기 · 정밀 분석)') + '</a>') +
+          (SL.local && !SL.remote ? '<a class="more left" href="#/setup">⚙️ ' + (SL.mode === 'personal' ? '시작하기 · 스튜디오 설정' : '스튜디오 설정 (리포트 AI · D-day)') + '</a>' : '') +
           (SL.mode === 'personal' ? '' : '<a class="more left" href="#/welcome">👋 처음 안내 다시 보기</a>') +
           '<a class="more left" href="#/about">🛠 사용한 모델 보기</a>' +
           (SL.local ? '' : '<a class="more left" href="#/install">💻 내 Mac에 설치해서 내 수업으로 쓰기</a>') +
@@ -309,6 +311,7 @@
       var file = $('[data-file]', view), btns = $$('[data-export], [data-import]', view);
       var busy = function (on) { btns.forEach(function (b) { b.disabled = on; }); };
       var step = function (msg) { SL.toast(msg, 60000); };
+      $('[data-mic]', view).onclick = function () { SL.Mic.check(); };
       $('[data-export]', view).onclick = function () {
         busy(true);
         SL.Backup.exportAll(step).then(function (m) {
@@ -393,7 +396,7 @@
           '<div class="cmd"><code data-cmd>' + esc(INSTALL_CMD) + '</code><button class="btn sm primary" data-copy>복사</button></div>' +
           '<span class="muted sm">Mac 비밀번호를 물으면 입력해요(입력해도 글자가 보이지 않는 게 정상이에요). 처음 설치할 때 한 번 물어요.</span>') +
         li('끝나면 <b>SpeakLoop 스튜디오</b> 창이 열려요. <b>시작하기</b>에서 리포트 AI를 고르고 로그인한 뒤, 수업 녹음 파일을 끌어다 놓으면 돼요. ' +
-          '다음부터는 바탕화면의 <b>SpeakLoop 스튜디오</b>를 더블클릭해서 켜요.') +
+          '화면 오른쪽 위 <b>메뉴 막대</b>에 SpeakLoop 아이콘이 생기고, Mac에 로그인할 때 자동으로 켜져요. 터미널 창은 필요 없어요.') +
       '</ol></section>' +
       '<section class="card"><h3>🔒 내 녹음은 어디로 가나요?</h3><ul class="plain inst">' +
         li('녹음 파일과 수업 기록은 <b>내 Mac에만</b> 저장돼요. 이 사이트에는 올라오지 않아요.') +
@@ -401,10 +404,10 @@
         li('스튜디오 창은 그 Mac 안에서만 열려요. 그래서 폰에서는 내 수업을 볼 수 없어요.') +
       '</ul></section>' +
       '<section class="card"><h3>설치하면 생기는 것 · 업데이트 · 지우기</h3><ul class="plain inst">' +
-        li('<code>~/SpeakLoop</code> 폴더(프로그램 + 내 수업 데이터 <code>mydata</code>), 바탕화면의 <b>SpeakLoop 스튜디오</b>') +
+        li('<code>~/SpeakLoop</code> 폴더(프로그램 + 내 수업 데이터 <code>mydata</code>), 메뉴 막대 앱 <code>~/Applications/SpeakLoop</code>(바탕화면에도)') +
         li('없을 때만: Homebrew, ffmpeg, eSpeak NG, uv, 그리고 무료 모델 3개(Whisper · wav2vec2 · 화자 구분)') +
         li('<b>업데이트</b>: 같은 명령을 다시 실행해요. 내 수업은 그대로 남아요.') +
-        li('<b>지우기</b>: <code>~/SpeakLoop</code> 폴더와 바탕화면 바로가기를 휴지통에 버려요. 모델 캐시(<code>~/.cache/huggingface</code>)도 지우면 공간이 더 생겨요.') +
+        li('<b>지우기</b>: 메뉴 막대 SpeakLoop → 끄기, 그다음 <code>~/SpeakLoop</code> 폴더 · <code>~/Applications/SpeakLoop</code> · 바탕화면 바로가기를 휴지통에 버려요. 모델 캐시(<code>~/.cache/huggingface</code>)도 지우면 공간이 더 생겨요.') +
       '</ul></section>' +
       '<a class="more left" href="#/about">🛠 사용한 모델 보기</a>';
     $('[data-copy]', view).onclick = function () {
@@ -417,7 +420,9 @@
 
   /* ---------------- 라우터 ---------------- */
   function route() {
-    var h = location.hash.replace(/^#\/?/, '') || 'home', parts = h.split('/');
+    var h = location.hash.replace(/^#\/?/, '') || 'home', qi = h.indexOf('?'), query = qi >= 0 ? h.slice(qi + 1) : '';
+    if (qi >= 0) h = h.slice(0, qi);
+    var parts = h.split('/');
     SL.closeSheet();
     if (parts[0] !== 'lesson') SL.Player.destroy();
     SL.Clip.stop(); SL.Voice.stop();
@@ -438,10 +443,15 @@
       case 'about': return about();
       case 'install': return install();
       case 'setup': tab('stats'); return SL.StudioUI.setupScreen(view);
+      case 'connect': tab('stats'); return SL.RemoteUI.connectScreen(view);
+      case 'pair': tab('stats'); return SL.RemoteUI.pairScreen(view, query);
       default: return home();
     }
   }
+  SL.route = route;
   window.addEventListener('hashchange', route);
+  // 다른 기기에서 한 연습이 맞춰지면 홈 · 기록 숫자를 다시 그림
+  window.addEventListener('sl-synced', function () { if (/^(#\/?)?(home|stats)?$/.test(location.hash)) route(); });
   $('#sheet-backdrop').addEventListener('click', SL.closeSheet);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') SL.closeSheet(); });
   document.addEventListener('pointerdown', function () { SL.Sfx.unlock(); }, { once: true });

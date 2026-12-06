@@ -30,9 +30,9 @@
       '<div class="takes" data-takes></div>' +
       '<div class="pa-out" data-pa></div>';
     var btn = $('[data-rec]', box), meter = $('[data-meter]', box), ctl = null, sr = null;
-    // 발음 정밀 분석(소리 하나하나 + 입 모양)은 내 PC(스튜디오)에서만
+    // 발음 정밀 분석(소리 하나하나 + 입 모양)은 내 Mac(스튜디오)이 한다 — 이 Mac 창이나 연결한 기기에서
     if (!SL.local) $('[data-pa]', box).innerHTML = SL.StudioUI.lock('🔬 발음 정밀 분석 · 입 모양 안내',
-      'Mac의 SpeakLoop 스튜디오 창에서 녹음하면 음소 인식 모델(wav2vec2)이 어느 소리가 틀렸는지 찾고, 고치는 입 모양을 자세히 알려 줘요.');
+      '내 Mac의 음소 인식 모델(wav2vec2)이 어느 소리가 틀렸는지 찾고, 고치는 입 모양을 자세히 알려 줘요. Mac에서 SpeakLoop를 켜 두고 이 기기를 연결하면 여기서 바로 돼요.');
     if (!SL.Rec.supported()) { btn.disabled = true; $('[data-lbl]', box).textContent = '이 브라우저는 녹음을 지원하지 않아요'; return; }
 
     function showTakes() {
@@ -55,15 +55,14 @@
       if (ctl) { finish(); return; }
       SL.Clip.stop(); SL.Voice.stop();
       btn.disabled = true;
-      SL.Rec.start({ max: opts.maxSec || 6, onLevel: function (v) { meter.style.width = Math.round(v * 100) + '%'; } }).then(function (c) {
+      // SL.Mic: 허용 창을 기다리는 동안 안내, 막혀 있으면 푸는 방법을 보여 줌 (recorder.js)
+      SL.Mic.start({ max: opts.maxSec || 6, onLevel: function (v) { meter.style.width = Math.round(v * 100) + '%'; },
+        retry: function () { btn.click(); } }).then(function (c) {
         ctl = c; btn.disabled = false; btn.classList.add('on');
         $('[data-lbl]', box).textContent = '녹음 중… 끝나면 누르기';
         sr = SL.SR.separate() ? null : SL.SR.start(c.track);
         c.done.then(function () { if (ctl === c) finish(); });
-      }).catch(function () {
-        btn.disabled = false;
-        SL.toast('마이크를 쓸 수 없어요. 브라우저 설정에서 마이크를 허용해 주세요', 3500);
-      });
+      }).catch(function () { btn.disabled = false; });
     };
     function finish() {
       var c = ctl; ctl = null;
@@ -115,7 +114,10 @@
       out.hidden = false;
       if (!res.alts.length) {
         var why = res.error ? (SR_ERR[res.error] || res.error) : '';
-        out.innerHTML = '<span class="muted">기계가 알아듣지 못했어요' + (why ? ' — ' + esc(why) : '') + '. 조금 더 크게, 또박또박 해 보세요.</span> ';
+        var blocked = res.error === 'not-allowed' || res.error === 'audio-capture';
+        out.innerHTML = '<span class="muted">기계가 알아듣지 못했어요' + (why ? ' — ' + esc(why) : '') + (blocked ? '.' : '. 조금 더 크게, 또박또박 해 보세요.') + '</span> ' +
+          (blocked ? '<button class="chip-btn sm" data-mic-how>🎤 푸는 방법</button>' : '');
+        if (blocked) $('[data-mic-how]', out).onclick = function () { SL.Mic.guide(res.error === 'audio-capture' ? 'busy' : 'blocked'); };
         if (retry && SL.SR.supported()) srButton(out, '🤖 다시 말해 보기');
         return;
       }

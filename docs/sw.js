@@ -3,10 +3,10 @@
    새 수업을 올리면 /add-lesson 이 VERSION 을 자동으로 올림.
    수업 음성(media/*.m4a)은 건드리지 않음 (iOS 사파리 Range 요청 재생 문제 방지)
    ========================================================= */
-var VERSION = 'speakloop-v1.3.0-20261206';
+var VERSION = 'speakloop-v1.4.0-20261206';
 var AUDIO_CACHE = 'speakloop-audio-v1';
 var SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.json', 'data/patterns.js',
-  'js/core.js', 'js/voice.js', 'js/recorder.js', 'js/practice.js', 'js/player.js', 'js/studio.js', 'js/backup.js',
+  'js/core.js', 'js/voice.js', 'js/recorder.js', 'js/practice.js', 'js/player.js', 'js/studio.js', 'js/backup.js', 'js/remote.js',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', function (e) {

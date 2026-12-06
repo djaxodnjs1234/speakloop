@@ -23,13 +23,13 @@
         x.addEventListener('error', function () { rej(new Error('audio')); }, { once: true });
       });
     }
-    /* s~e 구간 재생. 끝나면 resolve */
+    /* s~e 구간 재생. 끝나면 resolve. opts.src: 다른 곳의 음성(원격 Mac 의 막 처리한 수업 등) */
     function play(lid, s, e, opts) {
       opts = opts || {};
       var pad = opts.pad == null ? 0.12 : opts.pad, my = ++token;
       if (SL.Voice) SL.Voice.stop();
       if (SL.Player && SL.Player.pause) SL.Player.pause();
-      return ready('media/' + lid + '.m4a').then(function (x) {
+      return ready(opts.src || 'media/' + lid + '.m4a').then(function (x) {
         if (my !== token) return false;
         x.playbackRate = opts.rate || 1;
         try { x.preservesPitch = true; x.webkitPreservesPitch = true; } catch (err) { /* 무시 */ }
@@ -108,6 +108,133 @@
       });
     }
     return { supported: supported, start: start, release: release };
+  })();
+
+  /* ---------------- 마이크 권한 도우미 ----------------
+     · 허용 창을 기다리는 동안 화면 위에 "여기서 [허용]" 안내를 띄운다 (크롬 허용 창은 주소창 옆에 작게 뜨거나 접혀서 잘 안 보임)
+     · 실패하면 원인별로 푸는 방법을 시트로 보여 준다: 사이트에서 막힘 · 기기 설정에서 막힘 · 창을 닫음 · 마이크 없음 · 다른 앱이 씀 · 카카오톡 안 브라우저
+     · SL.Mic.start(opts) = SL.Rec.start + 안내.  SL.Mic.check() = 기록 탭의 '마이크 확인' */
+  SL.Mic = (function () {
+    var ua = navigator.userAgent;
+    var env = {
+      android: /Android/i.test(ua), ios: /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1),
+      kakao: /KAKAOTALK/i.test(ua), samsung: /SamsungBrowser/i.test(ua), edge: /Edg\//.test(ua), mac: /Macintosh/.test(ua)
+    };
+    env.mobile = env.android || env.ios;
+    env.chrome = /Chrome\/|CriOS\//.test(ua) && !env.edge && !env.samsung;
+    var browser = env.samsung ? '삼성 인터넷' : env.edge ? 'Microsoft Edge' : env.chrome ? (env.mobile ? 'Chrome' : 'Google Chrome') : env.ios || env.mac ? 'Safari' : '사용하는 브라우저';
+
+    function permission() {
+      try {
+        return navigator.permissions.query({ name: 'microphone' }).then(function (p) { return p.state; }, function () { return 'unknown'; });
+      } catch (e) { return Promise.resolve('unknown'); }
+    }
+    function kind(err, perm) {
+      var n = (err && err.name) || '', m = String((err && err.message) || '');
+      if (!window.isSecureContext) return 'insecure';
+      if (env.kakao) return 'inapp';
+      if (n === 'NotFoundError' || n === 'DevicesNotFoundError' || n === 'OverconstrainedError') return 'nodevice';
+      if (n === 'NotReadableError' || n === 'TrackStartError' || n === 'AbortError') return 'busy';
+      if (/system/i.test(m)) return 'system';
+      if (/dismiss/i.test(m)) return 'dismissed';
+      if (perm === 'denied') return 'blocked';
+      if (n === 'NotAllowedError' || n === 'PermissionDeniedError' || n === 'SecurityError') return perm === 'granted' ? 'system' : 'blocked';
+      return 'unknown';
+    }
+    function siteSteps() {
+      if (env.ios) return ['주소창 왼쪽의 <b>가가</b>(ᴀA) 버튼을 눌러요', '<b>웹 사이트 설정</b> → <b>마이크</b> → <b>허용</b>', '이 페이지를 새로고침해요'];
+      if (env.samsung) return ['주소창의 🔒 자물쇠를 눌러요', '<b>권한</b>에서 <b>마이크</b>를 켜요', '이 페이지를 새로고침해요'];
+      if (env.android) return ['주소창 왼쪽의 아이콘(⚙️ 또는 🔒)을 눌러요', '<b>권한</b> → <b>마이크</b>를 <b>허용</b>으로', '안 보이면: 오른쪽 위 <b>⋮</b> → <b>설정</b> → <b>사이트 설정</b> → <b>마이크</b>에서 이 사이트를 허용',
+        '이 페이지를 새로고침해요 (홈 화면 앱이면 껐다 다시 열기)'];
+      return ['주소창 왼쪽의 아이콘(🔒 또는 ⚙️ 모양)을 눌러요', '<b>마이크</b>를 <b>허용</b>으로 바꿔요 (안 보이면 <b>사이트 설정</b> → 마이크 → 허용)', '이 페이지를 새로고침해요'];
+    }
+    function systemSteps() {
+      if (env.ios) return ['아이폰 <b>설정</b> 앱 → <b>' + browser + '</b>', '<b>마이크</b>를 켜요', '돌아와서 새로고침해요'];
+      if (env.android) return ['휴대폰 <b>설정</b> → <b>애플리케이션</b> → <b>' + browser + '</b>', '<b>권한</b> → <b>마이크</b> → <b>앱 사용 중에만 허용</b>', '돌아와서 새로고침해요'];
+      if (env.mac) return ['화면 왼쪽 위  → <b>시스템 설정</b> → <b>개인정보 보호 및 보안</b> → <b>마이크</b>', '목록에서 <b>' + browser + '</b>을 켜요', browser + '을 완전히 끄고(⌘Q) 다시 열어요'];
+      return ['Windows <b>설정</b> → <b>개인 정보 및 보안</b> → <b>마이크</b>', '마이크 사용과 데스크톱 앱 사용을 켜요', '브라우저를 다시 열어요'];
+    }
+    function ol(list) { return '<ol class="mic-steps">' + list.map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ol>'; }
+    var where = env.mobile ? '화면에 뜬' : '주소창 왼쪽에 뜬';
+    var GUIDE = {
+      waiting: function () {
+        return '<h3>🎤 마이크 허용 창이 안 보이나요?</h3>' +
+          ol(env.mobile ? ['화면 아래나 가운데에 뜬 <b>"마이크 사용"</b> 창에서 <b>허용</b>을 눌러요', '창이 금방 사라졌다면 녹음 버튼을 다시 눌러요']
+            : ['주소창 <b>왼쪽</b>을 보세요. 🎤 표시나 <b>"마이크 사용"</b> 작은 버튼이 있으면 눌러서 <b>허용</b>', 'Chrome 창이 다른 창 뒤에 있으면 한 번 클릭해 앞으로 가져와요']) +
+          '<h4>그래도 없으면 직접 허용해요</h4>' + ol(siteSteps()) +
+          '<h4>' + (env.mobile ? '휴대폰' : env.mac ? 'Mac' : '컴퓨터') + ' 설정에서 막혀 있을 수도 있어요</h4>' + ol(systemSteps());
+      },
+      blocked: function () {
+        return '<h3>🎤 이 사이트의 마이크가 막혀 있어요</h3><p class="muted sm">전에 [차단]을 눌렀거나 허용 창을 여러 번 닫으면 브라우저가 더는 묻지 않아요. 직접 풀어 주세요.</p>' +
+          ol(siteSteps()) + '<h4>그래도 안 되면 ' + (env.mobile ? '휴대폰' : env.mac ? 'Mac' : '컴퓨터') + ' 설정을 확인해요</h4>' + ol(systemSteps());
+      },
+      system: function () {
+        return '<h3>🎤 ' + (env.mobile ? '휴대폰' : env.mac ? 'Mac' : '컴퓨터') + ' 설정에서 ' + browser + '의 마이크가 꺼져 있어요</h3>' + ol(systemSteps()) +
+          '<h4>그다음 이 사이트도 허용돼 있는지 봐요</h4>' + ol(siteSteps());
+      },
+      dismissed: function () {
+        return '<h3>🎤 허용 창을 닫았어요</h3><p>녹음 버튼을 다시 누르고 ' + where + ' 창에서 <b>허용</b>을 눌러 주세요.</p>' +
+          '<p class="muted sm">여러 번 닫으면 브라우저가 자동으로 막아요. 그때는 이렇게 풀어요.</p>' + ol(siteSteps());
+      },
+      nodevice: function () {
+        return '<h3>🎤 마이크를 찾지 못했어요</h3>' + ol(['이어폰 · 헤드셋 마이크를 쓴다면 제대로 꽂혀 있는지(블루투스면 연결됐는지) 확인해요',
+          env.mac ? ' → 시스템 설정 → <b>사운드</b> → <b>입력</b>에서 쓸 마이크를 골라요' : '다른 마이크로 바꿔 보거나 기기를 다시 켜 봐요']);
+      },
+      busy: function () {
+        return '<h3>🎤 마이크를 지금 쓸 수 없어요</h3>' + ol(['줌 · 카톡 통화 · 녹음 앱처럼 마이크를 쓰는 앱을 끄고 다시 해요', '브라우저를 껐다 켜 봐요']) +
+          '<h4>기기 설정에서 막혀 있을 수도 있어요</h4>' + ol(systemSteps());
+      },
+      insecure: function () {
+        return '<h3>🎤 이 주소에서는 녹음이 안 돼요</h3><p>브라우저는 <b>https://</b> 주소에서만 마이크를 열어 줘요. 공개 사이트 주소나 Mac의 SpeakLoop 창으로 열어 주세요.</p>';
+      },
+      inapp: function () {
+        return '<h3>🎤 카카오톡 안에서 열었어요</h3><p>카카오톡 안의 브라우저는 마이크 · 연결 정보 저장이 잘 안 돼요. <b>' + (env.ios ? 'Safari' : 'Chrome') + '</b>으로 열어 주세요.</p>' +
+          '<a class="btn primary" href="kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href) + '">' + (env.ios ? 'Safari' : 'Chrome') + '로 열기</a>' +
+          '<p class="muted sm">버튼이 안 되면: 오른쪽 아래(또는 위) <b>⋮</b> → <b>다른 브라우저로 열기</b></p>';
+      },
+      unknown: function () { return '<h3>🎤 마이크를 쓸 수 없어요</h3>' + ol(siteSteps()) + '<h4>기기 설정도 확인해요</h4>' + ol(systemSteps()); }
+    };
+    function guide(k, retry) {
+      SL.openSheet('<div class="mic-guide">' + (GUIDE[k] || GUIDE.unknown)() +
+        '<div class="set-btns">' + (retry ? '<button class="btn primary" data-mic-retry>🎤 다시 해 보기</button>' : '') +
+        '<button class="btn" data-mic-reload>↻ 새로고침</button></div></div>', function (sh) {
+        var r = sh.querySelector('[data-mic-retry]'); if (r) r.onclick = function () { SL.closeSheet(); retry(); };
+        sh.querySelector('[data-mic-reload]').onclick = function () { location.reload(); };
+      });
+    }
+    /* 허용 창을 기다리는 동안 화면 위 안내 */
+    var ask = null;
+    function showAsk() {
+      hideAsk();
+      ask = document.createElement('div');
+      ask.className = 'mic-ask' + (env.mobile ? ' mobile' : '');
+      ask.innerHTML = '<span class="mic-ask-arrow">' + (env.mobile ? '📱' : '⬆️') + '</span><div><b>' + where + ' "마이크 사용" 창에서 [허용]을 눌러 주세요</b>' +
+        '<div class="sm">내 목소리를 녹음하려면 한 번만 허용하면 돼요</div></div><button class="btn sm" data-mic-help>창이 안 보여요</button>';
+      document.body.appendChild(ask);
+      ask.querySelector('[data-mic-help]').onclick = function () { guide('waiting'); };
+    }
+    function hideAsk() { if (ask) { ask.remove(); ask = null; } }
+
+    function start(opts) {
+      opts = opts || {};
+      if (!window.isSecureContext) { guide('insecure'); return Promise.reject(new Error('insecure')); }
+      if (env.kakao) { guide('inapp'); return Promise.reject(new Error('inapp')); }
+      return permission().then(function (perm) {
+        if (perm === 'denied') { guide('blocked', opts.retry); throw new Error('blocked'); }
+        var t = perm === 'granted' ? 0 : setTimeout(showAsk, perm === 'prompt' ? 400 : 1200);
+        return SL.Rec.start(opts).then(function (c) { clearTimeout(t); hideAsk(); return c; }, function (err) {
+          clearTimeout(t); hideAsk();
+          return permission().then(function (p2) { guide(kind(err, p2), opts.retry); throw err; });
+        });
+      });
+    }
+    /* 기록 탭 '마이크 확인' — 잠깐 열어 보고 바로 놓는다 */
+    function check() {
+      return start({ max: 0.3 }).then(function (c) { return c.stop(); }).then(function () {
+        SL.Rec.release(); SL.toast('✓ 마이크를 쓸 수 있어요', 2500); return true;
+      }, function () { return false; });
+    }
+    return { start: start, check: check, guide: guide, permission: permission, env: env };
   })();
 
   /* ---------------- 음성인식 ---------------- */
