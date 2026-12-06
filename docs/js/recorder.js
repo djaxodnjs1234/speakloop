@@ -220,7 +220,31 @@
     function clear() {
       return db().then(function (d) { return new Promise(function (res) { var tx = d.transaction('takes', 'readwrite'); tx.objectStore('takes').clear(); tx.oncomplete = function () { res(true); }; }); }).catch(function () { return false; });
     }
-    return { add: add, list: list, count: count, clear: clear };
+    /* 내보내기·가져오기용: 전부 읽기 / 백업 파일의 녹음 더하기 (같은 항목·같은 시각이면 건너뜀) */
+    function all() {
+      return db().then(function (d) {
+        return new Promise(function (res) {
+          var out = [], q = d.transaction('takes').objectStore('takes').openCursor();
+          q.onsuccess = function () { var c = q.result; if (c) { out.push(c.value); c.continue(); } else res(out); };
+          q.onerror = function () { res([]); };
+        });
+      }).catch(function () { return []; });
+    }
+    function putMany(recs) {
+      return all().then(function (have) {
+        var seen = {}; have.forEach(function (r) { seen[r.item + '|' + r.t] = 1; });
+        var fresh = recs.filter(function (r) { return !seen[r.item + '|' + r.t]; });
+        if (!fresh.length) return 0;
+        return db().then(function (d) {
+          return new Promise(function (res) {
+            var tx = d.transaction('takes', 'readwrite'), st = tx.objectStore('takes');
+            fresh.forEach(function (r) { var o = Object.assign({}, r); delete o.id; st.add(o); });
+            tx.oncomplete = function () { res(fresh.length); }; tx.onerror = function () { res(0); };
+          });
+        });
+      }).catch(function () { return 0; });
+    }
+    return { add: add, list: list, count: count, clear: clear, all: all, putMany: putMany };
   })();
 
   /* 오디오 Blob/URL 재생 (내 녹음) */

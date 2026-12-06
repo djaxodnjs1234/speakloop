@@ -288,8 +288,10 @@
           '<label class="set-row">원어민 발음 우선 지역 <select data-set="region"><option value="ca"' + (s.settings.region === 'ca' ? ' selected' : '') + '>캐나다 → 미국</option><option value="us"' + (s.settings.region === 'us' ? ' selected' : '') + '>미국 → 캐나다</option></select></label>' +
           '<label class="set-row">효과음 <input type="checkbox" data-set="sfx"' + (s.settings.sfx ? ' checked' : '') + '></label>' +
           '<label class="set-row">음성인식 채점' + (SL.SR.available() ? '' : ' <small class="muted">(이 브라우저 미지원)</small>') + ' <input type="checkbox" data-set="sr"' + (s.settings.sr ? ' checked' : '') + '></label>' +
-          '<div class="set-btns"><button class="btn" data-export>⬇️ 진도 내보내기</button><button class="btn" data-import>⬆️ 가져오기</button><input type="file" accept="application/json" data-file hidden></div>' +
-          '<p class="muted sm">진도는 이 기기에만 저장돼요. 폰 ↔ Mac은 내보내기/가져오기로 옮기세요. 내 녹음은 옮겨지지 않아요.</p>' +
+          '<div class="set-btns"><button class="btn" data-export>⬇️ 내보내기</button><button class="btn" data-import>⬆️ 가져오기</button><input type="file" accept=".zip,.json,application/zip,application/json" data-file hidden></div>' +
+          '<p class="muted sm">' + (SL.Backup.withLessons()
+            ? '진도 · 내 녹음 · 이 Mac의 수업(받아 적기 · 발음 분석 · 리포트 · 음성)을 파일 하나로 내보내요. 다른 Mac의 SpeakLoop 스튜디오에서 가져오면 그대로 옮겨져요.'
+            : '진도와 내 녹음은 이 기기(브라우저)에만 저장돼요. 폰 ↔ Mac은 내보내기 → 가져오기로 옮기세요. 수업 · 리포트는 사이트에 있어서 어디서나 그대로 보여요.') + '</p>' +
           (SL.local ? '<a class="more left" href="#/setup">⚙️ ' + (SL.mode === 'personal' ? '시작하기 · 스튜디오 설정' : '스튜디오 설정 (리포트 AI · D-day)') + '</a>' : '') +
           (SL.mode === 'personal' ? '' : '<a class="more left" href="#/welcome">👋 처음 안내 다시 보기</a>') +
           '<a class="more left" href="#/about">🛠 사용한 모델 보기</a>' +
@@ -304,19 +306,28 @@
           SL.save(); SL.toast('저장했어요');
         };
       });
+      var file = $('[data-file]', view), btns = $$('[data-export], [data-import]', view);
+      var busy = function (on) { btns.forEach(function (b) { b.disabled = on; }); };
+      var step = function (msg) { SL.toast(msg, 60000); };
       $('[data-export]', view).onclick = function () {
-        var b = new Blob([JSON.stringify(s)], { type: 'application/json' }), a = document.createElement('a');
-        a.href = URL.createObjectURL(b); a.download = 'speakloop-progress-' + SL.today() + '.json'; a.click();
+        busy(true);
+        SL.Backup.exportAll(step).then(function (m) {
+          SL.toast('내보냈어요: 진도 · 내 녹음 ' + m.takes.length + '개' + (m.lessons.length ? ' · 수업 ' + m.lessons.length + '개' : ''), 3500);
+        }).catch(function () { SL.toast('내보내지 못했어요', 3000); }).then(function () { busy(false); });
       };
-      var file = $('[data-file]', view);
       $('[data-import]', view).onclick = function () { file.click(); };
       file.onchange = function () {
-        var f = file.files[0]; if (!f) return;
-        f.text().then(function (t) {
-          var o = JSON.parse(t); if (!o || !o.items) throw new Error('형식');
-          if (!confirm('지금 기기의 진도를 파일 내용으로 바꿀까요?')) return;
-          SL.store.set(SL.CONFIG.STORAGE_KEY, o); location.reload();
-        }).catch(function () { SL.toast('진도 파일이 아니에요'); });
+        var f = file.files[0]; file.value = ''; if (!f) return;
+        busy(true);
+        SL.Backup.importFile(f, step).then(function (msg) {
+          busy(false); SL.toast('', 1);
+          if (!msg) return;
+          alert(msg); location.reload();
+        }).catch(function (e) {
+          busy(false);
+          var m = e && e.message;
+          SL.toast(m && m !== '형식' && m !== 'zip' && !/JSON/.test(m) ? m : 'SpeakLoop 내보내기 파일이 아니에요', 3500);
+        });
       };
     });
   }

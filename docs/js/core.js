@@ -8,7 +8,7 @@ window.SL = window.SL || {};
   'use strict';
 
   var CONFIG = SL.CONFIG = {
-    APP_VERSION: '1.2.2',
+    APP_VERSION: '1.3.0',
     PROGRAM_START: '2027-01-04',     // UVic 수업 시작일 (D-day). 스튜디오에서는 설정값으로 바뀐다 (비우면 D-day 숨김)
     PROGRAM_NAME: 'UVic 수업 시작',
     LESSON_DESC: '필리핀 선생님과의 화상 수업',

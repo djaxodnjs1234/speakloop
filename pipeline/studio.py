@@ -33,6 +33,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from common import DATA, DOCS, LESSONS, MEDIA, MODE, OWNER, RECS, ROOT, USER, WORK, log, read_json
 from serve import Handler as StaticHandler
+import backup
 import report
 import settings
 import setup_models
@@ -40,6 +41,7 @@ import setup_models
 PORT = 8765
 AUDIO_EXT = {".mp3", ".m4a", ".wav", ".aac", ".ogg", ".opus", ".flac", ".webm", ".mp4", ".mov", ".3gp", ".amr"}
 MAX_UPLOAD = 600 * 1024 * 1024
+MAX_RESTORE = 4 * 1024 * 1024 * 1024 - 1  # zip 한계(4GB)
 
 
 def steps() -> list[tuple[str, str]]:
@@ -338,6 +340,8 @@ class Handler(StaticHandler):
                 return self._score(q)
             if u.path == "/api/upload":
                 return self._upload(q)
+            if u.path == "/api/restore":
+                return self._restore()
             if u.path == "/api/settings":
                 return self._settings()
             if u.path == "/api/setup/models":
@@ -408,12 +412,7 @@ class Handler(StaticHandler):
     def _upload(self, q):
         lid, err, extra = self._resolve(q)
         if err:
-            n = int(self.headers.get("Content-Length") or 0)
-            while n > 0:  # 보낸 몸통은 읽어서 버림 (연결이 끊기지 않게)
-                c = self.rfile.read(min(1 << 20, n))
-                if not c:
-                    break
-                n -= len(c)
+            self._drain(int(self.headers.get("Content-Length") or 0))
             return self._json({"lid": lid, "error": err, **extra}, 409)
         name = Path(unquote(q.get("name") or "")).name
         ext = Path(name).suffix.lower()
@@ -430,6 +429,39 @@ class Handler(StaticHandler):
         job = Job(lid, dst, name, force=force)
         enqueue(job)
         self._json({"job": job.id, "lid": lid})
+
+    def _restore(self):
+        """기록 탭 '가져오기'의 수업 부분 (개인 모드만). 몸통 = 내보내기 zip 파일."""
+        n = int(self.headers.get("Content-Length") or 0)
+        if OWNER:
+            self._drain(n)
+            return self._json({"error": "이 Mac은 사이트 주인 Mac이라 수업은 '수업 추가'로 올려요"}, 409)
+        if n <= 0 or n > MAX_RESTORE:
+            self._drain(n)
+            return self._json({"error": "파일이 없거나 너무 커요"}, 413)
+        busy = {j.lid for j in JOBS.values() if j.status in ("queued", "running", "need_speaker")}
+        with tempfile.TemporaryFile() as tmp:  # 큰 파일도 메모리에 다 올리지 않게
+            left = n
+            while left > 0:
+                c = self.rfile.read(min(1 << 20, left))
+                if not c:
+                    break
+                tmp.write(c)
+                left -= len(c)
+            tmp.seek(0)
+            try:
+                res = backup.restore_lessons(tmp, busy)
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
+        self._json({"ok": True, **res})
+
+    def _drain(self, n: int) -> None:
+        """보낸 몸통은 읽어서 버림 (연결이 끊기지 않게)"""
+        while n > 0:
+            c = self.rfile.read(min(1 << 20, n))
+            if not c:
+                break
+            n -= len(c)
 
     def _job_action(self, job: Job, action: str):
         if action == "speaker":
