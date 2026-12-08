@@ -17,6 +17,15 @@ class H(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(n))
         with LOG.open("a") as f:
             f.write(json.dumps({"path": self.path, "headers": dict(self.headers), "body": body}, ensure_ascii=False) + "\n")
+        sent = self.headers.get("x-api-key") or (self.headers.get("authorization") or "").removeprefix("Bearer ")
+        if sent == "sk-ant-bad":  # 틀린 키 → 401 (사용자 키 문제 처리 시험)
+            msg = json.dumps({"type": "error", "error": {"type": "authentication_error", "message": "invalid x-api-key"}}).encode()
+            self.send_response(401)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(msg)))
+            self.end_headers()
+            self.wfile.write(msg)
+            return
         prompt = body["messages"][0]["content"]
         if isinstance(prompt, list):
             prompt = " ".join(b.get("text", "") for b in prompt)

@@ -330,8 +330,10 @@
   function renderReport(el, tr, an, st, deck) {
     var h = statTiles(st, tr);
     if (!an) {
+      el.innerHTML = h;
+      if (SL.mode === 'account' && SL.AccountUI && SL.AccountUI.noReport(el, tr)) return;   // 내 키로 '리포트 쓰기'
       el.innerHTML = h + '<div class="empty-card"><p>아직 이 수업의 교정 리포트가 없어요.</p><p class="muted sm">' +
-        (SL.mode === 'account' ? '<a href="#/add">수업 추가</a> 화면에서 이 수업의 ‘다시 시도’를 누르면 리포트를 다시 써요.' :
+        (SL.mode === 'account' ? '예시 수업에는 리포트를 새로 쓸 수 없어요.' :
          SL.mode === 'personal' ? '<a href="#/add">수업 추가</a> 화면에서 이 수업의 ‘다시 시도’를 누르거나 녹음을 다시 올리면 리포트를 써요.'
           : 'Mac의 스튜디오나 Claude Code의 <code>/analyze-lesson ' + esc(tr.id) + '</code> 로 리포트를 쓰면 선생님이 고쳐 준 것, 어색한 표현, 발음 문제, 유용한 표현이 정리돼요.') + '</p></div>';
       return;

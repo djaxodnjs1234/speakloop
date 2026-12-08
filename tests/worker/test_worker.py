@@ -1,4 +1,5 @@
-"""서비스 워커 시험: 메모리 속 가짜 Supabase + 가짜 Claude API 로 녹음 · 대화 파일 작업을 끝까지 돌린다."""
+"""서비스 워커 시험: 메모리 속 가짜 Supabase + 가짜 Claude API 로 녹음 · 대화 파일 작업을 끝까지 돌린다.
+리포트는 그 사용자의 키(가짜 Vault: FakeSB.keys)로 쓰는지, 키가 없거나 틀리면 리포트 없이 저장하는지, '리포트만 쓰기'까지."""
 import copy
 import json
 import subprocess
@@ -18,7 +19,8 @@ PORT = 8799
 fake = subprocess.Popen([sys.executable, str(Path(__file__).parent / "fake_anthropic.py"), str(PORT), str(HERE / "anthropic.log")])
 import atexit, os  # noqa: E401,E402
 atexit.register(fake.kill)
-os.environ.update(ANTHROPIC_BASE_URL=f"http://127.0.0.1:{PORT}", ANTHROPIC_API_KEY="test-key")
+os.environ["ANTHROPIC_BASE_URL"] = f"http://127.0.0.1:{PORT}"
+os.environ.pop("ANTHROPIC_API_KEY", None)   # 운영자 키 없이 — 사용자 키만으로 써야 한다
 time.sleep(1)
 fails = 0
 
@@ -33,6 +35,7 @@ class FakeSB(service.Supabase):
     def __init__(self):
         self.t = {"jobs": [], "lessons": [], "profiles": []}
         self.files: dict[tuple[str, str], bytes] = {}
+        self.keys: dict[str, str] = {}   # 가짜 Vault: 사용자 id → Claude API 키
 
     def rpc(self, fn, args=None):
         if fn == "claim_job":
@@ -43,6 +46,9 @@ class FakeSB(service.Supabase):
             return []
         if fn == "release_jobs":
             return 0
+        if fn == "job_api_key":
+            j = next((j for j in self.t["jobs"] if j["id"] == args["p_job"] and j["status"] == "running"), None)
+            return self.keys.get(j["user_id"]) if j else None
         if fn == "orphan_files":
             return []
         raise KeyError(fn)
@@ -68,7 +74,9 @@ class FakeSB(service.Supabase):
                 r.update(copy.deepcopy(values))
 
     def update_where(self, table, query, values):
-        pass
+        for r in self.t[table]:
+            if self._match(r, query):
+                r.update(copy.deepcopy(values))
 
     def upsert(self, table, row, on_conflict):
         keys = on_conflict.split(",")
@@ -96,20 +104,28 @@ service.SVC = HERE / "svc"
 sb = FakeSB()
 uid = str(uuid.uuid4())
 sb.t["profiles"].append({"id": uid, "settings": {"level": "중급", "lesson_desc": "전화영어 수업"}, "deck": []})
+USER_KEY = "sk-ant-api03-user-key-for-test-0001"
+sb.keys[uid] = USER_KEY
 
 
-def add_job(kind, src: Path, lid, model=None):
+def add_job(kind, src: Path, lid, model=None, report=True):
     jid = str(uuid.uuid4())
     path = f"{uid}/{jid}/source{src.suffix}"
     sb.files[("uploads", path)] = src.read_bytes()
     j = {"id": jid, "user_id": uid, "lesson_id": lid, "date": lid[:10], "kind": kind, "file_name": src.name,
          "file_path": path, "file_size": src.stat().st_size, "status": "queued", "step": None, "steps_done": [],
          "speaker": None, "speaker_answer": None, "error": None, "log": [], "result": None, "attempts": 0,
-         "updated_at": service.now()}
+         "report": report, "updated_at": service.now()}
     if model:
         j["model"] = model
     sb.t["jobs"].append(j)
     return j
+
+
+def sent_key(r):
+    """요청에 실린 키 (SDK 판에 따라 x-api-key 또는 Authorization: Bearer)"""
+    h = {k.lower(): v for k, v in r["headers"].items()}
+    return h.get("x-api-key") or h.get("authorization", "").removeprefix("Bearer ")
 
 
 def job(jid):
@@ -155,6 +171,7 @@ ok(b0["model"] == "claude-sonnet-5-5" and b0["output_config"]["effort"] == "medi
 ok(jj["result"].get("model") == "sonnet" and les and les[0]["analysis"].get("model") == "Claude Sonnet 5.5", "결과 · 리포트에 모델 이름")
 ok(b0.get("fallbacks") == "default" and "server-side-fallback-2026-07-01" in reqs[0]["headers"].get("anthropic-beta", ""), "API 요청: 거절 시 폴백")
 ok(b0.get("cache_control") == {"type": "ephemeral"} and b0.get("stream") is True, "API 요청: 캐시 · 스트리밍")
+ok(sent_key(reqs[0]) == USER_KEY, "API 요청: 그 사용자의 키로 (운영자 키 아님)")
 ok(len(reqs[1]["body"]["messages"]) == 3 and reqs[1]["body"]["messages"][1]["role"] == "assistant", "다시 물을 때 이전 답을 대화로 이어 붙임")
 ok("전화영어 수업" in b0["messages"][0]["content"] and "중급" in b0["messages"][0]["content"], "그 사람의 설정이 학습자 소개에 들어감")
 ok("text_only" in b0["messages"][0]["content"], "대화 파일 안내가 프롬프트에 들어감")
@@ -175,6 +192,53 @@ lh = [l for l in sb.t["lessons"] if l["id"] == "2026-12-08-h1h"]
 ok(lh and lh[0]["analysis"].get("model") == "Claude Haiku 5.5", "리포트에 'Claude Haiku 5.5'")
 ok(abs(jj["result"]["usage"]["usd"] - round((1000 * 0.10 + 9000 * 0.125 + 800 * 0.50) / 1e6 + (1000 * 0.10 + 9000 * 0.01 + 800 * 0.50) / 1e6, 4)) < 1e-4,
    f"Haiku 요금으로 어림 ({jj['result']['usage']['usd']})")
+
+# ---------------- 1-3. 키 없이 올린 작업 (report=False) → 리포트 없이 ----------------
+n0 = len(reqs)
+jn = add_job("text", txt, "2026-12-08-n1n", report=False)
+once()
+job(jn["id"]).update(status="queued", speaker_answer="Me")
+once()
+jj = job(jn["id"])
+reqs = [json.loads(l) for l in (HERE / "anthropic.log").read_text().splitlines()]
+ln = [l for l in sb.t["lessons"] if l["id"] == "2026-12-08-n1n"]
+ok(jj["status"] == "done" and jj["result"]["report"] is False and len(reqs) == n0, "키 없이 올림 → AI 부르지 않고 완료")
+ok(ln and ln[0]["analysis"] is None and ln[0]["transcript"]["lines"] and not ln[0]["summary"]["analyzed"], "리포트 없는 수업 저장 (스크립트는 있음)")
+ok("report" not in jj["steps_done"], "단계에 리포트 없음")
+
+# ---------------- 1-4. 키가 틀림 → 리포트 없이 저장 + 고칠 방법 ----------------
+sb.keys[uid] = "sk-ant-bad"
+jb = add_job("text", txt, "2026-12-08-k1k")
+once()
+job(jb["id"]).update(status="queued", speaker_answer="Me")
+once()
+jj = job(jb["id"])
+lb = [l for l in sb.t["lessons"] if l["id"] == "2026-12-08-k1k"]
+ok(jj["status"] == "done" and jj["result"]["report"] is False and "키가 맞지 않" in (jj["result"]["report_error"] or ""),
+   f"틀린 키 → 리포트 없이 완료 + 안내 ({jj['result'].get('report_error')})")
+ok(lb and lb[0]["analysis"] is None, "틀린 키: 수업은 저장 (리포트만 없음)")
+
+# ---------------- 1-5. 리포트만 쓰기 (이미 있는 수업, 키를 고친 뒤) ----------------
+sb.keys[uid] = USER_KEY
+jr = {"id": str(uuid.uuid4()), "user_id": uid, "lesson_id": "2026-12-08-n1n", "date": "2026-12-08", "kind": "report",
+      "file_name": "리포트 쓰기", "file_path": "", "file_size": 0, "status": "queued", "step": None, "steps_done": [],
+      "speaker": None, "speaker_answer": None, "error": None, "log": [], "result": None, "attempts": 0, "report": True,
+      "model": "opus", "updated_at": service.now()}
+sb.t["jobs"].append(jr)
+once()
+jj = job(jr["id"])
+ln = [l for l in sb.t["lessons"] if l["id"] == "2026-12-08-n1n"][0]
+ok(jj["status"] == "done" and jj["result"]["report"] is True and jj["result"]["model"] == "opus", f"리포트만 쓰기 완료 ({jj['status']} {jj['error']})")
+ok(ln["analysis"] and ln["analysis"]["model"] == "Claude Opus 5.5" and ln["summary"]["analyzed"], "수업에 리포트 · 목록 요약 고침")
+ok(any(i["id"].startswith("c:2026-12-08-n1n:") for i in sb.t["profiles"][0]["deck"]), "덱에 새 교정 문장")
+reqs = [json.loads(l) for l in (HERE / "anthropic.log").read_text().splitlines()]
+ok(reqs[-1]["body"]["model"] == "claude-opus-5-5" and sent_key(reqs[-1]) == USER_KEY, "리포트만 쓰기: 고른 모델 · 사용자 키")
+sb.keys.pop(uid)
+jr2 = dict(jr, id=str(uuid.uuid4()), status="queued", steps_done=[], log=[], result=None, updated_at=service.now())
+sb.t["jobs"].append(jr2)
+once()
+ok(job(jr2["id"])["status"] == "error" and "키가 없어요" in job(jr2["id"])["error"], "리포트만 쓰기인데 키가 없음 → 안내")
+sb.keys[uid] = USER_KEY
 
 # ---------------- 2. 잘못된 대화 파일 ----------------
 bad = HERE / "bad.txt"

@@ -507,3 +507,14 @@ h3 .chk { margin-left: 4px; }
 .acct .set-row input { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); min-width: 0; flex: 0 1 60%; text-align: right; }
 .acct .set-row input[type=date] { text-align: left; }
 .acct .link-btn { display: block; margin-top: 6px; }
+/* 내 Claude API 키 (기록 탭) · 리포트 없는 수업 */
+.key-box { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 10px; }
+.key-box h4 { margin: 0 0 6px; font-size: .95rem; }
+.key-box code { font-size: .9rem; }
+.key-in { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; font-family: ui-monospace, Menlo, monospace; }
+.key-agree { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 4px; font-size: .85rem; line-height: 1.45; }
+.key-agree input { margin-top: 3px; flex: none; }
+.key-more { margin-top: 6px; font-size: .85rem; }
+.key-more ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.55; color: var(--text-2); }
+.key-note { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: var(--amber-soft); font-size: .88rem; line-height: 1.5; }
+.no-report .btn { margin-top: 6px; }

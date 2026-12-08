@@ -120,7 +120,8 @@ def message(eid: str, kind: str, detail: str = "") -> str:
     name = label(eid)
     if eid == "api":
         return {
-            "login": "Claude API 키가 없거나 맞지 않아요 (.env 의 ANTHROPIC_API_KEY).",
+            "login": "Claude API 키가 없거나 맞지 않아요.",
+            "credit": "Claude API 크레딧(잔액)이 부족해요.",
             "limit": "Claude API 사용량 한도에 걸렸어요. 잠시 뒤 다시 시도해 주세요.",
             "timeout": "Claude API 의 답이 너무 오래 걸렸어요. 다시 시도해 주세요.",
         }.get(kind, f"Claude API 가 답하지 못했어요. {detail}".strip())
@@ -187,6 +188,8 @@ def ask_api(messages: list[dict], fmt: dict | None = None, max_tokens: int = 640
     except anthropic.APITimeoutError:
         raise ReportError("timeout", message("api", "timeout")) from None
     except anthropic.APIStatusError as e:  # 400 · 5xx · 529(과부하 — SDK 가 이미 몇 번 다시 시도함)
+        if "credit balance" in str(e.message).lower():
+            raise ReportError("credit", message("api", "credit")) from None
         raise ReportError("failed", message("api", "failed", f"({e.status_code}) {e.message}"[:200])) from None
     except anthropic.APIConnectionError:
         raise ReportError("failed", message("api", "failed", "인터넷 연결을 확인해 주세요.")) from None

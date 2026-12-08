@@ -44,8 +44,10 @@
   var RPC = {
     my_status: function (db) {
       var month = new Date().toISOString().slice(0, 7);
-      var used = db.jobs.filter(function (j) { return j.user_id === UID && j.created_at.slice(0, 7) === month && ['queued', 'running', 'need_speaker', 'done', 'uploading'].indexOf(j.status) >= 0; }).length;
-      return { open: true, limit: 4, used: used, max_mb: 50, full: false, terms: db.terms, waiting: db.jobs.filter(function (j) { return j.status === 'queued' || j.status === 'running'; }).length, worker: db.worker };
+      var used = db.jobs.filter(function (j) { return j.user_id === UID && j.kind !== 'report' && j.created_at.slice(0, 7) === month && ['queued', 'running', 'need_speaker', 'done', 'uploading'].indexOf(j.status) >= 0; }).length;
+      var k = (db.api_keys || {})[UID];
+      return { open: true, limit: 4, used: used, max_mb: 50, full: false, terms: db.terms, waiting: db.jobs.filter(function (j) { return j.status === 'queued' || j.status === 'running'; }).length, worker: db.worker,
+        key: k ? 'sk-ant-…' + k.slice(-4) : null };
     },
     start_account: function (db, a) {
       if (a.p_terms !== db.terms) throw 'terms_mismatch';
@@ -82,8 +84,27 @@
       if (['haiku', 'sonnet', 'opus'].indexOf(model) < 0) throw 'bad_model';
       var jid = 'j' + Math.random().toString(16).slice(2, 10), lid = a.p_date + '-' + Math.random().toString(16).slice(2, 6);
       var path = UID + '/' + jid + '/source.' + ext.toLowerCase();
-      db.jobs.push({ id: jid, user_id: UID, lesson_id: lid, date: a.p_date, kind: a.p_kind, file_name: a.p_name, file_path: path, file_size: a.p_size, model: model, status: 'uploading', step: null, steps_done: [], speaker: null, speaker_answer: null, error: null, log: [], result: null, created_at: new Date().toISOString() });
+      db.jobs.push({ id: jid, user_id: UID, lesson_id: lid, date: a.p_date, kind: a.p_kind, file_name: a.p_name, file_path: path, file_size: a.p_size, model: model, report: !!(db.api_keys || {})[UID], status: 'uploading', step: null, steps_done: [], speaker: null, speaker_answer: null, error: null, log: [], result: null, created_at: new Date().toISOString() });
       return { job: jid, lesson_id: lid, path: path };
+    },
+    save_api_key: function (db, a) {
+      if (!a.p_agree) throw 'need_abroad';
+      var k = String(a.p_key || '').trim();
+      if (!/^sk-ant-[A-Za-z0-9_-]{20,250}$/.test(k)) throw 'bad_key';
+      db.api_keys = db.api_keys || {}; db.api_keys[UID] = k;
+      return 'sk-ant-…' + k.slice(-4);
+    },
+    delete_api_key: function (db) { if (db.api_keys) delete db.api_keys[UID]; },
+    request_report: function (db, a) {
+      if (!(db.api_keys || {})[UID]) throw 'need_key';
+      if (['haiku', 'sonnet', 'opus'].indexOf(a.p_model) < 0) throw 'bad_model';
+      var l = db.lessons.filter(function (x) { return x.user_id === UID && x.id === a.p_lesson; })[0];
+      if (!l) throw 'not_found';
+      if (l.is_sample) throw 'bad_state';
+      if (db.jobs.some(function (j) { return j.lesson_id === a.p_lesson && ['uploading', 'queued', 'running', 'need_speaker'].indexOf(j.status) >= 0; })) throw 'busy';
+      var jid = 'r' + Math.random().toString(16).slice(2, 10);
+      db.jobs.push({ id: jid, user_id: UID, lesson_id: a.p_lesson, date: l.date, kind: 'report', file_name: '리포트 쓰기', file_path: '', file_size: 0, model: a.p_model, report: true, status: 'queued', step: null, steps_done: [], speaker: null, speaker_answer: null, error: null, log: [], result: null, created_at: new Date().toISOString() });
+      return jid;
     },
     submit_job: function (db, a) {
       var j = db.jobs.filter(function (x) { return x.id === a.p_job && x.user_id === UID; })[0];

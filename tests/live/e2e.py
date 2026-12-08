@@ -1,9 +1,10 @@
 """실제 Supabase 에서 처음부터 끝까지 (Claude API 는 가짜라 돈이 들지 않음).
 
 카카오 대신 익명 로그인을 잠깐 켜고:
-  화면에서 로그인 → 동의 → 예시 수업(사이트 음성) → 대화 파일 · 녹음 올리기(실제 저장소)
-  → 워커(service.py once, 가짜 Claude API) → 나/상대 확인 → 완료 수업(서명 주소로 재생) → 탈퇴
-  → 표 · 저장소 · 로그인 계정에 남은 것이 없는지 → 익명 로그인 끔 (실패해도 끄고 시험 계정을 지움)
+  화면에서 로그인 → 동의 → 예시 수업(사이트 음성) → 내 Claude API 키(가짜) 넣기(Vault) → 대화 파일 · 녹음 올리기(실제 저장소)
+  → 워커(service.py once, 가짜 Claude API — 사용자 키로 부르는지) → 나/상대 확인 → 완료 수업(서명 주소로 재생)
+  → 키 지우고 올림 → 리포트 없이 완료 → 키 다시 넣고 '리포트 쓰기' → 탈퇴
+  → 표 · 저장소 · Vault · 로그인 계정에 남은 것이 없는지 → 익명 로그인 끔 (실패해도 끄고 시험 계정을 지움)
 
 먼저: uv run pipeline/serve.py 8791
 실행: uv run --with playwright python tests/live/e2e.py [--no-audio]
@@ -92,7 +93,38 @@ def cleanup(uid: str) -> None:
 # 가짜 Claude API (리포트) — 진짜 API 를 부르지 않는다
 PORT = 8798
 fake = subprocess.Popen([sys.executable, str(ROOT / "tests/worker/fake_anthropic.py"), str(PORT), str(OUT / "anthropic.log")])
-WENV = {**os.environ, "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{PORT}", "ANTHROPIC_API_KEY": "test-key"}
+WENV = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}   # 운영자 키 없이 — 사용자 키(Vault)로만
+WENV["ANTHROPIC_BASE_URL"] = f"http://127.0.0.1:{PORT}"
+UKEY = "sk-ant-api03-livetest-" + "Zz9_" * 8 + "q7r8"   # 가짜 키 (가짜 API 로만 감)
+
+
+def vault_count(uid: str) -> int:
+    """이 사람의 키가 Vault 에 몇 개 (읽기 전용 질의)"""
+    r = subprocess.run(["supabase", "db", "query", "--remote", "--read-only", "-o", "json",
+                        f"select count(*)::int as n from vault.secrets where name = 'speakloop_key_{uid}'"],
+                       cwd=ROOT, capture_output=True, text=True, timeout=120)
+    try:
+        return int(json.loads(r.stdout[r.stdout.index("{"):])["rows"][0]["n"])
+    except (ValueError, KeyError, IndexError):
+        print("· Vault 질의 실패:", (r.stdout + r.stderr)[-300:], flush=True)
+        return -1
+
+
+def sent_keys() -> list[str]:
+    out = []
+    for l in (OUT / "anthropic.log").read_text().splitlines() if (OUT / "anthropic.log").exists() else []:
+        h = {k.lower(): v for k, v in json.loads(l)["headers"].items()}
+        out.append(h.get("x-api-key") or h.get("authorization", "").removeprefix("Bearer "))
+    return out
+
+
+def save_key_ui(page) -> None:
+    page.goto(BASE + "#/stats")
+    page.wait_for_selector("[data-keybox] [data-key-in]")
+    page.fill("[data-key-in]", UKEY)
+    page.check("[data-key-agree]")
+    page.click("[data-key-save]")
+    page.wait_for_selector("[data-keybox] code", timeout=15000)
 
 
 def worker_once(expect: str) -> dict:
@@ -155,7 +187,12 @@ try:
         page.wait_for_selector("[data-p=report] .corr")
         ok(True, "예시 리포트")
 
-        # ---------- 2. 대화 파일 올리기 → 워커 → 나 고르기 → 완료
+        # ---------- 2. 내 Claude API 키 (Vault) → 대화 파일 올리기 → 워커 → 나 고르기 → 완료
+        save_key_ui(page)
+        ok(page.inner_text("[data-keybox] code") == "sk-ant-…q7r8" and UKEY not in page.content(), "키 저장 → 화면엔 끝 4자리만")
+        kr = sb.select("api_keys", {"select": "hint,agreed_abroad_at", "user_id": f"eq.{uid}"})
+        ok(kr and kr[0]["hint"] == "sk-ant-…q7r8" and kr[0]["agreed_abroad_at"], "키 줄 · 국외 이전 동의 시각 (실제 DB)")
+        ok(vault_count(uid) == 1, "키는 Vault 에 하나")
         page.goto(BASE + "#/add")
         page.wait_for_selector("[data-quota] b")
         chat = OUT / "수업_2026-12-05.txt"
@@ -174,11 +211,49 @@ try:
         page.click("[data-pick]")
         page.wait_for_timeout(1500)
         j = worker_once("done")
+        ok(j["report"] is True and (j["result"] or {}).get("report") is True, "키가 있어 리포트까지")
+        ok(sent_keys() and all(k == UKEY for k in sent_keys()), f"리포트는 사용자 키로 부름 ({len(sent_keys())}번)")
         ok(not files("uploads", uid), "끝나면 원본 지움")
         page.wait_for_selector(".job.st-done", timeout=40000)
         page.click(".job.st-done a.primary")
         page.wait_for_selector("[data-p=report] .corr", timeout=15000)
         ok("시험 리포트" in page.inner_text("#view"), "대화 수업 리포트 (화면)")
+
+        # ---------- 2-2. 키 지우고 올림 → 리포트 없이 → 키 다시 넣고 '리포트 쓰기'
+        page.goto(BASE + "#/stats")
+        page.wait_for_selector("[data-key-del]")
+        page.click("[data-key-del]")
+        page.wait_for_selector("[data-keybox] [data-key-in]:visible", timeout=15000)
+        ok(not sb.select("api_keys", {"select": "user_id", "user_id": f"eq.{uid}"}) and vault_count(uid) == 0, "키 지우기 → 키 줄 · Vault 둘 다 지움")
+        page.goto(BASE + "#/add")
+        page.wait_for_selector("[data-report-opt] .key-note", timeout=15000)
+        chat2 = OUT / "수업_2026-12-07.txt"
+        chat2.write_text(chat.read_text(encoding="utf-8"), encoding="utf-8")
+        page.set_input_files("[data-file]", str(chat2))
+        page.wait_for_selector(".pending [data-go]")
+        page.click("[data-go]")
+        page.wait_for_selector(".job.st-queued", timeout=20000)
+        n_calls = len(sent_keys())
+        worker_once("need_speaker")
+        page.wait_for_selector(".spk .spk-name", timeout=40000)
+        page.click("[data-pick]")
+        page.wait_for_timeout(1500)
+        j = worker_once("done")
+        nr = j["lesson_id"]
+        ok(j["report"] is False and (j["result"] or {}).get("report") is False and len(sent_keys()) == n_calls, "키 없이 → AI 안 부르고 리포트 없이 완료")
+        le = sb.select("lessons", {"select": "analysis,transcript", "user_id": f"eq.{uid}", "id": f"eq.{nr}"})
+        ok(le and le[0]["analysis"] is None and le[0]["transcript"], "리포트 없는 수업 저장 (실제 DB)")
+        save_key_ui(page)
+        page.goto(BASE + "#/lesson/" + nr + "/report")
+        page.wait_for_selector(".no-report [data-write]", timeout=15000)
+        page.click(".no-report .rm-opt:has(input[value=haiku])")
+        page.click(".no-report [data-write]")
+        page.wait_for_selector(".no-report >> text=쓰는 중", timeout=15000)
+        j = worker_once("done")
+        ok(j["kind"] == "report" and j["model"] == "haiku" and sent_keys()[-1] == UKEY, "리포트만 쓰기 (Haiku, 사용자 키)")
+        page.wait_for_selector("[data-p=report] .corr", timeout=30000)
+        ok("Claude Haiku 5.5" in page.inner_text("[data-p=report]"), "끝나면 그 자리에서 리포트 (화면)")
+
 
         # ---------- 3. 녹음 올리기 → 처리 → 나/상대 확인(서명 주소 ▶) → 완료 → 재생
         if AUDIO:
@@ -234,6 +309,7 @@ try:
         ok(not user_exists(uid), "로그인 계정 지움")
         left = {t: sb.select(t, {"select": "*", ("id" if t == "profiles" else "user_id"): f"eq.{uid}"}) for t in ("profiles", "lessons", "jobs")}
         ok(not any(left.values()), "표에 남은 것 없음 (profiles · lessons · jobs)")
+        ok(not sb.select("api_keys", {"select": "user_id", "user_id": f"eq.{uid}"}) and vault_count(uid) == 0, "탈퇴 → 키 줄 · Vault 에 남은 것 없음")
         ok(not files("media", uid) and not files("uploads", uid), "저장소에 남은 것 없음")
         b.close()
 finally:

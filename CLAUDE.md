@@ -37,6 +37,8 @@ UI 문구에 특정 나라 선생님 · 주인의 개인 정보를 넣지 않는
     - 설정: `docs/js/core.js`의 `SUPABASE_URL` · `SUPABASE_KEY`(공개 키) · `ACCOUNTS_OPEN`(로그인 열기) · `OPERATOR` · `CONTACT`. secret key 는 절대 화면에 넣지 않는다.
   - 워커: `pipeline/service.py` — 스튜디오가 켜질 때 `.env`(git 제외)에 설정이 있으면 같이 돈다. 작업마다 `work/svc/<작업>`을 `SPEAKLOOP_HOME`으로. 목소리 프로필은 저장하지 않고 수업마다 나/상대를 묻는다. 대화 파일은 `textlesson.py`.
   - 리포트는 `report.py --engine api --model haiku|sonnet|opus`(Claude API, `API_MODELS`, 기본 sonnet, effort medium, JSON 스키마). 올리는 사람이 고르고 `jobs.model` → 워커가 넘긴다. 'api'는 스튜디오에서 고르는 엔진(`ENGINES`)이 아니다.
+    - 서비스 리포트는 **사용자 본인의 Claude API 키**로 쓴다: 키는 Supabase Vault(`api_keys` 표엔 끝 4자리 · 국외 이전 동의 시각), 화면은 `save_api_key`·`delete_api_key`·`my_status.key`(끝 4자리)만. 워커는 `job_api_key`(처리 중인 작업만, service_role)로 꺼내 report.py 에 `ANTHROPIC_API_KEY` 환경 변수로 넘긴다. 운영자 키는 쓰지 않는다.
+    - 키가 없거나 틀리면 리포트 없이 저장(`jobs.report`, `result.report_error`), 나중에 리포트 탭 '리포트 쓰기'(`request_report`, kind `report`, 올리기 횟수에 안 셈).
     - 서비스 리포트에 운영자의 구독(`claude -p`)을 쓰지 않는다 (Anthropic 약관: 다른 사용자를 위한 요청은 API 키로). 주인 수업은 구독 그대로.
     - 모델을 바꾸면 `API_MODELS` · account.js `MODELS` · `jobs.model` check · about() · README · launch.md 비용을 같이.
   - 약관을 바꾸면 `legal.js`의 `EFFECTIVE`와 `service_config.terms_version`을 같이 올린다(다시 동의 받음).
@@ -55,7 +57,7 @@ UI 문구에 특정 나라 선생님 · 주인의 개인 정보를 넣지 않는
 - 원어민 음성은 사람 녹음만 쓰고 TTS는 쓰지 않는다(사용자 선호, sticktalk와 같음).
 - 사용하는 모델을 바꾸면 사이트의 '어떻게 만드나요' 페이지(`docs/app.js`의 `about()`, `#/about`), README 표, `pipeline/report.py`의 `ENGINES`·`API`(모델 id·이름·요금)를 함께 고친다. 서비스 모델이면 `notes/launch.md` 비용도.
 - `install.sh`나 설치 요구사항을 바꾸면 사이트의 `#/install`(`docs/app.js`의 `install()`)과 README '다른 사람이 자기 Mac에서 쓰기'도 맞춘다.
-- `.env`(Supabase 비밀 키 · DB 비밀번호 · Claude API 키)를 커밋하거나 출력하지 않는다.
+- `.env`(Supabase 비밀 키 · DB 비밀번호 · 카카오 · Google 열쇠)를 커밋하거나 출력하지 않는다. 사용자 Claude API 키를 로그 · 화면에 남기지 않는다.
 - `.owner`를 지우거나 커밋하지 않는다. 지우면 이 Mac이 개인 모드가 되어 수업이 `mydata/`로 간다.
 - 원본 녹음(`recordings/`), `work/`, `models/`, `pipeline/profile/`, `mydata/`, `.owner`는 커밋하지 않는다.
 - 미리 보기는 `uv run pipeline/serve.py`로 한다(Range 지원). `python -m http.server`로는 음성 구간 재생이 깨진다.

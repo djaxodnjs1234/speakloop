@@ -1,5 +1,6 @@
 """카카오 계정 모드 화면 시험 (가짜 supabase-js + 실제 예시 수업 데이터).
-동의 → 예시 수업 → 진도 저장 → 올리기 → 나/상대 확인 → 완료 수업(대화 파일) → 설정 → 수업 지우기 → 로그아웃 → 탈퇴"""
+동의 → 예시 수업 → 진도 저장 → 올리기(키 없이 안내 → 내 Claude API 키 넣기 → 리포트 AI 고르기) → 나/상대 확인
+→ 완료 수업(대화 파일) → 리포트 없는 수업에 '리포트 쓰기' → 설정 · 키 지우기 → 수업 지우기 → 로그아웃 → 탈퇴"""
 import json
 import re
 import sys
@@ -99,6 +100,7 @@ with sync_playwright() as p:
     ok("?code" not in page.url, "돌아온 주소에서 ?code= 지움")
     ok(ev("window.__clientOpts.opts.auth.flowType") == "pkce" and ev("window.__clientOpts.opts.auth.storageKey") == "speakloop.auth", "PKCE · 세션 키")
     ok(page.is_disabled("[data-agree]"), "동의 전 시작 버튼 잠김")
+    ok("국외 이전" not in page.inner_text(".consent"), "처음 동의에는 국외 이전 없음 (키를 넣을 때 받음)")
     ok("테스터" in page.inner_text(".page-h"), "카카오 닉네임 인사")
     page.click("[data-legal=terms]")
     page.wait_for_selector("#sheet .legal")
@@ -147,8 +149,37 @@ with sync_playwright() as p:
     page.goto(BASE + "#/add")
     page.wait_for_selector("[data-quota] b")
     ok("0" in page.inner_text("[data-quota]") and "/ 4" in page.inner_text("[data-quota]"), "이번 달 올리기 0/4")
+    page.wait_for_selector("[data-report-opt] .key-note")
+    ok(page.locator("input[name=report-model]").count() == 0 and "리포트 없이" in page.inner_text("[data-report-opt]"),
+       "키가 없으면: 리포트 AI 고르기 대신 '리포트 없이' 안내")
+    page.screenshot(path=str(OUT / "acct_add_nokey.png"), full_page=True)
+    # 안내의 링크 → 기록 탭의 키 칸
+    page.click("[data-goto-key]")
+    page.wait_for_selector("[data-keybox] [data-key-in]")
+    page.wait_for_timeout(400)
+    ok(ev("document.activeElement && document.activeElement.hasAttribute('data-key-in')"), "링크 → 기록 탭 키 칸에 커서")
+    page.fill("[data-key-in]", "hello")
+    page.check("[data-key-agree]")
+    page.click("[data-key-save]")
+    page.wait_for_timeout(300)
+    ok("sk-ant-" in page.inner_text("#toast") and not (db().get("api_keys") or {}), "키 모양이 아니면 저장 안 함")
+    KEY = "sk-ant-api03-" + "Ab1_" * 10 + "wxyz"
+    page.fill("[data-key-in]", KEY)
+    page.uncheck("[data-key-agree]")
+    page.click("[data-key-save]")
+    page.wait_for_timeout(300)
+    ok("국외 이전" in page.inner_text("#toast") and not (db().get("api_keys") or {}), "국외 이전 동의 없이 저장 안 함")
+    page.check("[data-key-agree]")
+    page.click("[data-key-save]")
+    page.wait_for_selector("[data-keybox] code")
+    ok(db()["api_keys"]["u1"] == KEY and page.inner_text("[data-keybox] code") == "sk-ant-…wxyz", "키 저장 → 화면엔 끝 4자리만")
+    ok(KEY not in page.content(), "화면 어디에도 키 전체가 없음")
+    page.screenshot(path=str(OUT / "acct_key.png"), full_page=True)
+    page.goto(BASE + "#/add")
+    page.wait_for_selector("input[name=report-model]")
     ok(page.is_checked("input[name=report-model][value=sonnet]") and page.locator("input[name=report-model]").count() == 3,
-       "리포트 AI: 세 가지 · 처음엔 균형(Sonnet)")
+       "키가 있으면: 리포트 AI 세 가지 · 처음엔 균형(Sonnet)")
+    ok("sk-ant-…wxyz" in page.inner_text("[data-report-opt]") and "원" in page.inner_text("[data-report-opt]"), "내 키 · 요금 어림 안내")
     page.click(".rm-opt:has(input[value=opus])")
     ok("자세하게" in page.inner_text("[data-model-desc]") and ev("JSON.parse(localStorage.getItem('speakloop.model'))") == "opus",
        "Opus 고름 → 설명 바뀜 · 기억")
@@ -163,7 +194,7 @@ with sync_playwright() as p:
     d = db()
     j = d["jobs"][0]
     ok(j["status"] == "queued" and j["kind"] == "text" and j["date"] == "2026-12-05", "작업 줄에 섬 (대화 파일)")
-    ok(j.get("model") == "opus" and "Claude Opus 5.5" in page.inner_text(".job"), "고른 모델로 작업 · 처리 기록에 모델 이름")
+    ok(j.get("model") == "opus" and j.get("report") is True and "Claude Opus 5.5" in page.inner_text(".job"), "고른 모델로 리포트까지 · 처리 기록에 모델 이름")
     up = uploads[-1] if uploads else {}
     ok(up and up["url"].startswith(FAKE_URL + "/storage/v1/object/uploads/u1/") and up["headers"].get("authorization") == "Bearer tok"
        and up["headers"].get("apikey") == "sb_publishable_test" and up["headers"].get("x-upsert") == "false", "파일 올리기: 경로 · 로그인 토큰 · 공개 키")
@@ -223,6 +254,37 @@ with sync_playwright() as p:
     page.wait_for_selector(".item-row")
     ok(any("went to the park" in x for x in page.locator(".ir-s").all_inner_texts()), "연습 덱에 대화 수업 교정 문장")
 
+    # ---------- 6-2. 리포트 없는 수업 → 내 키로 '리포트 쓰기'
+    NR = "2026-12-07-nr01"
+    ttr3 = textlesson.build(NR, "2026-12-07", turns, "Me")
+    set_db("function(db){db.lessons.push(" + json.dumps({"user_id": "u1", "id": NR, "date": "2026-12-07", "kind": "text", "is_sample": False,
+           "summary": index.lesson_entry(ttr3, None, None), "transcript": ttr3, "pron": None, "analysis": None, "audio_path": None,
+           "created_at": "2026-12-08T02:00:00Z"}, ensure_ascii=False) + ");"
+           "db.jobs.push({id:'jn',user_id:'u1',lesson_id:'" + NR + "',date:'2026-12-07',kind:'text',file_name:'chat.txt',file_path:'u1/jn/source.txt',"
+           "file_size:10,model:'sonnet',report:true,status:'done',step:null,steps_done:['fetch','read','speaker','save'],speaker:null,speaker_answer:null,"
+           "error:null,log:[],result:{title:'t',corrections:0,me_ratio:0.5,report:false,report_error:'내 Claude API 키의 크레딧(잔액)이 부족해요.'},"
+           "created_at:'2026-12-08T02:00:00Z'});}")
+    page.goto(BASE + "#/add")
+    page.wait_for_selector(".job.st-done >> text=리포트는 못 썼어요")
+    ok(page.locator(".job.st-done:has-text('크레딧') a:has-text('리포트 보기')").count() == 0, "리포트 못 쓴 작업: 이유 · '리포트 보기' 대신 스크립트")
+    page.goto(BASE + "#/lesson/" + NR + "/report")
+    page.wait_for_selector(".no-report [data-write]")
+    ok("크레딧" in page.inner_text(".no-report") and "sk-ant-…wxyz" in page.inner_text(".no-report"), "리포트 없는 수업: 지난 이유 · 내 키로 쓰기")
+    page.click(".no-report .rm-opt:has(input[value=haiku])")
+    page.click(".no-report [data-write]")
+    page.wait_for_selector(".no-report >> text=쓰는 중")
+    rj = [j for j in db()["jobs"] if j["kind"] == "report"]
+    ok(len(rj) == 1 and rj[0]["model"] == "haiku" and rj[0]["lesson_id"] == NR and rj[0]["status"] == "queued", "리포트만 쓰기 작업 (Haiku)")
+    page.screenshot(path=str(OUT / "acct_write_report.png"), full_page=True)
+    tan3 = dict(tan, id=NR, title="리포트 새로 씀", model="Claude Haiku 5.5")
+    set_db("function(db){var j=db.jobs.filter(function(x){return x.kind==='report';})[0];j.status='done';j.result={report:true,corrections:1,model:'haiku'};"
+           "var l=db.lessons.filter(function(x){return x.id==='" + NR + "';})[0];l.analysis=" + json.dumps(tan3, ensure_ascii=False) + ";}")
+    page.wait_for_selector("[data-p=report] .corr", timeout=12000)
+    ok("Claude Haiku 5.5" in page.inner_text("[data-p=report]"), "끝나면 그 자리에서 리포트를 보여 줌")
+    page.goto(BASE + "#/lesson/" + NEW + "/report")
+    page.wait_for_selector("[data-p=report] .corr")
+    ok(page.locator(".no-report").count() == 0, "예시 수업: 리포트 쓰기 칸 없음")
+
     # ---------- 7. 녹음 나/상대 확인 (음성 ▶)
     set_db("function(db){db.jobs.unshift({id:'ja',user_id:'u1',lesson_id:'2026-12-06-ab12',date:'2026-12-06',kind:'audio',file_name:'lesson.m4a',"
            "file_path:'u1/ja/source.m4a',file_size:1000,status:'need_speaker',step:'speaker',steps_done:['fetch','process'],"
@@ -239,15 +301,21 @@ with sync_playwright() as p:
 
     # ---------- 8. 기록 탭: 내 계정 설정
     page.goto(BASE + "#/stats")
-    page.wait_for_selector(".acct")
-    ok("테스터" in page.inner_text(".acct") and "2/4" in page.inner_text(".acct"), "내 계정 카드 (닉네임 · 이번 달 사용)")
-    ok(page.inner_text(".acct .prov-badge") == "카카오", "내 계정 카드: 로그인 방법 표시")
+    page.wait_for_selector("section.card.acct [data-save-me]")
+    ok("테스터" in page.inner_text("section.card.acct") and "3/4" in page.inner_text("section.card.acct"), "내 계정 카드 (닉네임 · 이번 달 사용 — 리포트만 쓰기는 안 셈)")
+    ok(page.inner_text("section.card.acct .prov-badge") == "카카오", "내 계정 카드: 로그인 방법 표시")
     page.fill("[data-g=goal_name]", "캐나다 어학연수")
     page.fill("[data-g=goal_date]", "2027-01-04")
     page.select_option("[data-g=level]", "중급")
     page.click("[data-save-me]")
     page.wait_for_timeout(500)
     ok(db()["profiles"][0]["settings"]["level"] == "중급", "설정 저장")
+    page.click("[data-key-del]")
+    page.wait_for_selector("[data-keybox] [data-key-in]")
+    ok(not (db().get("api_keys") or {}).get("u1"), "키 지우기")
+    page.goto(BASE + "#/add")
+    page.wait_for_selector("[data-report-opt] .key-note")
+    ok(True, "키를 지우면 올리기 화면이 다시 '리포트 없이'")
     page.goto(BASE + "#/home")
     page.wait_for_selector(".hero")
     ok("캐나다 어학연수" in page.inner_text(".hero") and "D-" in page.inner_text(".hero"), "홈에 내 목표 D-day")
@@ -262,7 +330,7 @@ with sync_playwright() as p:
     d = db()
     ok(not any(l["id"] == lid for l in d["lessons"]), "수업 지움")
     ok(not any(i.get("lid") == lid for i in d["profiles"][0]["deck"] if i["kind"] != "word"), "덱에서도 빠짐")
-    ok(page.locator(".lesson-row").count() == 1, "목록 다시 읽음")
+    ok(page.locator(".lesson-row").count() == 2, "목록 다시 읽음 (예시 + 리포트 쓴 수업)")
 
     # ---------- 10. 로그아웃 → 손님
     page.goto(BASE + "#/stats")

@@ -6,7 +6,8 @@
 ## 한눈에
 
 - **로그인 전 = 미리 보기**: 공개 사이트에서 지금 있는 수업(`docs/data`)을 **예시**로 둘러보고, **사용법**(`#/guide`)을 봐요. 화면마다 '미리 보기 — 사용법 · 로그인' 막대가 있고, 예시 리포트 끝에 '내 수업으로 해 보기'가 있어요.
-- **로그인(`#/login`, 카카오 · Google)** → 약관 동의 → 내 계정에 **예시 수업 1개** → 내 녹음 · 대화 파일을 올리며 **리포트 AI(빠르게 · 균형 · 꼼꼼하게)** 를 골라요 → 처리가 끝나면 내 수업이 돼요.
+- **로그인(`#/login`, 카카오 · Google)** → 약관 동의 → 내 계정에 **예시 수업 1개** → 내 녹음 · 대화 파일을 올리면 받아 적기 · 발음 분석 · 연습이 만들어져요.
+- **교정 리포트는 사용자 본인의 Claude API 키로** (2026-12-09 정함): 기록 탭에서 키를 넣으면 올릴 때 리포트 AI(빠르게 · 균형 · 꼼꼼하게)를 골라 리포트까지 만들어요. 요금은 그 사람의 Anthropic 계정에. **운영자 비용 0원**.
 
 ```
 브라우저 (docs/, GitHub Pages)
@@ -15,7 +16,7 @@
 Supabase (서울) ── 카카오 · Google 로그인 · Postgres + RLS · 비공개 저장소(uploads · media)
   ▲  claim_job · 결과 쓰기 (secret key, .env)
   │
-운영자 Mac: 메뉴 막대 앱 → studio.py → service.py 워커 ── Claude API (고른 모델: Haiku · Sonnet · Opus 5.5, 리포트만)
+운영자 Mac: 메뉴 막대 앱 → studio.py → service.py 워커 ── Claude API (사용자 키 · 고른 모델: Haiku · Sonnet · Opus 5.5, 리포트만)
              Whisper · 화자 구분 · wav2vec2 는 이 Mac 에서 (녹음 소리는 밖으로 안 나감)
 ```
 
@@ -30,16 +31,19 @@ Supabase (서울) ── 카카오 · Google 로그인 · Postgres + RLS · 비�
 | 녹음 처리는 **운영자 Mac** (지금 파이프라인 그대로) | GPU 서버(Modal) 없이 고정비 0원, 코드 재사용. 대신 Mac 이 꺼져 있으면 차례를 기다림 (화면에 안내) |
 | 작업마다 따로 폴더(`work/svc/<작업>` = `SPEAKLOOP_HOME`) | 다른 사람 · 주인의 데이터와 섞이지 않음 |
 | **목소리 프로필은 저장하지 않음** → 수업마다 '나 / 상대 확인'을 한 번 물음 | 목소리 임베딩은 생체 정보에 가까움 |
-| 리포트는 **Claude API**(운영자 키), 올리는 사람이 고름: **Haiku 5.5(빠르게) · Sonnet 5.5(균형, 기본) · Opus 5.5(꼼꼼하게)**, effort medium, JSON 스키마(구조화 출력) + `validate.py` 검사, 틀리면 이어서 2번 더 | 사용자가 속도 · 꼼꼼함을 고름. 어느 것이든 올리기 횟수는 1개 |
-| **주인 수업은 지금처럼 구독(Claude Code)으로**, 서비스(다른 사람) 리포트는 API 키로만 | Anthropic 약관: 개인 구독(Pro/Max)은 본인 사용용이고, 다른 사용자를 위한 요청을 구독으로 처리하면 안 됨 (code.claude.com/docs/en/legal-and-compliance) |
+| 리포트는 **사용자 본인의 Claude API 키**(BYOK)로. 키는 **Supabase Vault** 에 암호화(`api_keys` 표엔 끝 4자리 · 동의 시각만), 화면은 키를 다시 못 읽음. 워커가 처리 중인 작업에서만 `job_api_key` 로 꺼내 report.py 에 환경 변수로 넘김 | 운영자가 API 요금을 내지 않기로 함(2026-12-09). 운영자 구독은 약관상 다른 사람 리포트에 못 씀 |
+| 키가 **없으면 리포트 없이** 만들고(받아 적기 · 발음 분석 · 연습), 나중에 수업 화면 리포트 탭에서 **'리포트 쓰기'**(`request_report`, kind `report`) | 키 없는 사람도 바로 쓸 수 있게. 리포트만 쓰기는 올리기 횟수에 세지 않음(한 달 30번 상한) |
+| 키가 틀리거나 크레딧이 없으면 **수업은 리포트 없이 저장**하고 이유를 보여 줌 (`result.report_error`) | 사용자 키 문제로 받아 적기 결과까지 잃지 않게 |
+| 모델은 사용자가 고름: **Haiku 5.5(빠르게) · Sonnet 5.5(균형, 기본) · Opus 5.5(꼼꼼하게)**, effort medium, JSON 스키마(구조화 출력) + `validate.py` 검사, 틀리면 이어서 2번 더 | 사용자가 속도 · 꼼꼼함 · 요금을 고름 |
+| **주인 수업은 지금처럼 구독(Claude Code)으로** | Anthropic 약관: 개인 구독(Pro/Max)은 본인 사용용 (code.claude.com/docs/en/legal-and-compliance) |
 | 안전 분류기가 거절하면 서버가 다른 모델로 다시 (server-side fallback 베타) — Sonnet · Opus 만 | Haiku 5.5 는 이 기능이 없어 보내지 않음 (`report.py` `API_MODELS[*].fallback`) |
-| **대화 파일**(vtt · srt · txt: 줌 · 팀즈 · 클로바노트 · 카카오톡 내보내기)도 받음 → 리포트만 | 녹음이 없는 사람도 쓸 수 있게 |
-| 한도: 한 사람 한 달 **4개**, 서비스 전체 한 달 **100개**, 파일 50MB, 녹음 90분 | 리포트 비용 상한. 운영 중 SQL 한 줄로 바꿈 |
-| 새 수업 받기 스위치 `service_config.open` (`service.py open` / `close`) | 리포트 키 · 처리 Mac 이 준비되기 전에도 로그인 · 예시 · 연습은 열어 둠. 닫혀 있으면 올리기 화면에 '곧 열어요' |
+| **대화 파일**(vtt · srt · txt: 줌 · 팀즈 · 클로바노트 · 카카오톡 내보내기)도 받음 → 발음 분석 없이 | 녹음이 없는 사람도 쓸 수 있게 |
+| 한도: 한 사람 한 달 **4개**, 서비스 전체 한 달 **100개**, 파일 50MB, 녹음 90분 | 처리 Mac 의 시간 · 저장 공간을 나눠 씀. 운영 중 SQL 한 줄로 바꿈 |
+| 새 수업 받기 스위치 `service_config.open` (`service.py open` / `close`) — 지금 **열림** | 처리 Mac 을 잠시 못 쓸 때 닫음. 닫혀 있으면 올리기 화면에 '곧 열어요' |
 | 원본 파일은 처리 직후 지움. 재생용 m4a 만 비공개 저장, 6시간짜리 서명 주소로만 재생 | 개인정보 최소 보관 |
 | 예시: 공개 사이트 = 지금 수업들, 새 계정 = `2026-11-20` 수업 사본(`2026-11-20-ex`, 음성은 사이트 파일) | 리포트가 잘 나온 수업. 저장 공간을 쓰지 않음 |
 | 진도는 계정에 저장(rev 로 엇갈림 방지, 화면이 합침). 처음 로그인하면 둘러보며 한 연습을 이어 감. 연습 녹음(내 목소리)은 기기에만 | 어느 기기에서나 이어짐. 목소리 파일은 서버에 쌓지 않음 |
-| 동의: 만 14세 이상 · 이용약관 · 개인정보 수집 · 이용 · 국외 이전(Anthropic) 모두 필수. 약관 버전(지금 `2026-12-09`)이 바뀌면 다시 동의 | 개인정보 보호법 |
+| 동의: 처음엔 만 14세 이상 · 이용약관 · 개인정보 수집 · 이용(필수). **국외 이전(Anthropic)은 키를 넣을 때** 받음(`api_keys.agreed_abroad_at`). 약관 버전(지금 `2026-12-09`)이 바뀌면 다시 동의 | 개인정보 보호법. 키가 없으면 밖으로 보내는 것이 없음 |
 | 탈퇴 · 내 데이터 내려받기 · 수업 지우기: 기록 탭 · 수업 화면 | 이용자 권리 |
 | 검색 엔진 노출 허용 (`noindex` 뺌) | 서비스로 출시 |
 | 주인 Mac 스튜디오 · 폰 연결 · 설치판(`#/install`)은 그대로 | 기존 사용법 유지. 계정으로 로그인한 브라우저는 계정이 우선 |
@@ -47,39 +51,32 @@ Supabase (서울) ── 카카오 · Google 로그인 · Postgres + RLS · 비�
 
 ## 비용 (추정)
 
+- **운영자: 0원** (Supabase 무료 · 처리 Mac · 리포트는 사용자 키). 아래 리포트 요금은 **키를 넣은 사용자**가 내요 — 화면(올리기 · 기록 탭 · 사용법)에 원으로 보여 줘요.
 - 리포트 1개: 입력 약 17k 토큰 + 출력(생각 포함) 약 15k 토큰 기준
   - **Haiku 5.5** ($0.10/$0.50 per 1M): 약 **$0.01 (15원)**
   - **Sonnet 5.5** ($2/$10): 약 **$0.18~0.23 (250~330원)**
   - **Opus 5.5** ($4/$20): 약 **$0.35~0.45 (500~650원)**
   - 실제 값은 작업마다 기록되고 `uv run pipeline/service.py status` 에 모여요(고른 모델 수도).
-- 전체 상한 100개를 모두 Opus 로 골라도 한 달 최대 약 **$45 (6~7만원)**. Anthropic 콘솔에서 월 사용 한도도 꼭 걸어 두세요.
 - Supabase 무료: DB 500MB · 저장 1GB · 전송 5GB/월. 재생용 음성(20분 ≈ 7MB) 기준 **수업 약 140개**면 저장이 차요 → 그때 Pro($25/월) 또는 음성 비트레이트 낮추기.
 
 ## 지금 된 것
 
 - [x] Supabase 프로젝트 `speakloop` (ref `szprsepdkieqcwhjopxe`, 서울) 만들고 연결 (`supabase link`)
-- [x] DB 구조 올림 (`supabase db push --remote`: `20261208000000_service.sql`, `20261208120000_report_model.sql` 리포트 모델 · 약관 2026-12-09)
+- [x] DB 구조 올림 (`supabase db push --remote`: `20261208000000_service.sql`, `20261208120000_report_model.sql` 리포트 모델 · 약관 2026-12-09, `20261208180000_own_key.sql` 사용자 키(Vault) · 리포트만 쓰기)
 - [x] 로그인 설정 올림 (`supabase/config.jsonc`: 사이트 주소 · 돌아올 주소 · 이메일 가입 끔 · **카카오 켬**)
 - [x] 보안 점검 (`supabase db advisors`): 경고는 '로그인한 사용자가 부를 수 있는 SECURITY DEFINER 함수'뿐 — 화면용 API 라 의도한 것이고, 함수마다 `auth.uid()` 로 본인만 처리
 - [x] 공개 키로 표 · 워커 함수 · 저장소를 읽을 수 없는 것 확인
 - [x] 예시 수업 올림 (`service.py seed-sample 2026-11-20`)
-- [x] `.env`: Supabase 주소 · 비밀 키 · DB 비밀번호 · 카카오 REST API 키 · Client Secret (git 제외). Claude API 키 · Google 자리는 비어 있음
+- [x] `.env`: Supabase 주소 · 비밀 키 · DB 비밀번호 · 카카오 REST API 키 · Client Secret (git 제외). Google 자리는 비어 있음. 운영자 Claude API 키는 **쓰지 않음**
 - [x] **카카오 로그인** (2026-12-08): 앱 키 · 돌아올 주소를 카카오가 받아들임, 운영자가 실제 카카오 계정으로 로그인 화면 확인
 - [x] 사이트: **로그인 열림**(`ACCOUNTS_OPEN: true`), 미리 보기 막대 · 사용법(`#/guide`) · 로그인 화면(`#/login`) · 예시 리포트 끝 '내 수업으로 해 보기' · 리포트 모델 고르기
-- [x] **새 수업 받기는 닫아 둠** (`service.py close`) — Claude API 키가 들어올 때까지 올리기 화면에 '곧 열어요'
-- [x] **실제 Supabase 로 처음부터 끝까지** (`tests/live/e2e.py`, 카카오 대신 익명 로그인을 잠깐 켬 · Claude API 는 가짜): 가입 → 동의 → 예시 수업 → 대화 파일 · 녹음 올리기 → 워커 → 나/상대 확인 → 완료 수업 → 진도 저장 → 탈퇴 → 남은 것 없음. 모두 통과 (리포트 모델 추가 뒤 대화 파일로 다시 통과)
-- [x] 메뉴 막대 앱에 '☁️ 계정 서비스' 상태 줄, 워커는 Claude API 키가 없으면 일감을 받지 않음
+- [x] **새 수업 받기 열림** (2026-12-09, `service.py open`) — 리포트는 사용자 키로, 키가 없으면 리포트 없이
+- [x] **실제 Supabase 로 처음부터 끝까지** (`tests/live/e2e.py`, 카카오 대신 익명 로그인을 잠깐 켬 · Claude API 는 가짜): 가입 → 동의 → 예시 수업 → 내 키 넣기(Vault) → 대화 파일 · 녹음 올리기 → 워커(사용자 키로 부르는지) → 나/상대 확인 → 완료 수업 → 키 지우고 올림(리포트 없이) → '리포트 쓰기' → 진도 저장 → 탈퇴 → 표 · 저장소 · Vault 에 남은 것 없음. 모두 통과
+- [x] 메뉴 막대 앱에 '☁️ 계정 서비스' 상태 줄. 워커는 Supabase 설정만 있으면 돌아요
 
 ## 남은 것 — 운영자가 직접 (본인 계정 · 결제가 필요해서)
 
-### 1. Claude API 키 → 새 수업 받기 열기
-1. https://platform.claude.com/settings/keys → 새 키 → 루트의 `.env` 의 `ANTHROPIC_API_KEY=` 에 붙여 넣기.
-2. Billing 에서 크레딧을 넣고 **월 사용 한도**(예: $50)를 걸어 두세요.
-3. 메뉴 막대 SpeakLoop → 끄기 → 다시 켜기 (studio.py 가 `.env` 를 읽고 워커를 켬). 메뉴에 '☁️ 계정 서비스: 켜짐', `uv run pipeline/service.py status` 에 경고가 없으면 OK.
-4. `uv run pipeline/service.py open` → 올리기 화면의 '곧 열어요'가 '바로 처리해요'로 바뀌어요.
-   (Claude Code 에게 "키 넣었어, 열어줘" 라고 하면 3 · 4 와 실제 리포트 1개 시험(Sonnet ≈ $0.2)까지 해요.)
-
-### 2. Google 로그인 (console.cloud.google.com)
+### 1. Google 로그인 (console.cloud.google.com) — 대상 '외부'
 1. 새 프로젝트 `SpeakLoop` 만들기.
 2. **Google 인증 플랫폼(Google Auth Platform) → 시작하기**: 앱 이름 `SpeakLoop`, 사용자 지원 이메일, 대상 **외부**, 연락처 이메일.
 3. **브랜딩**: 앱 홈페이지 `https://djaxodnjs1234.github.io/speakloop/`, 개인정보처리방침 `https://djaxodnjs1234.github.io/speakloop/#/privacy`, 서비스 약관 `https://djaxodnjs1234.github.io/speakloop/#/terms`, 승인된 도메인 `djaxodnjs1234.github.io` · `supabase.co`. (로고를 올리면 Google 검토가 필요해져서 올리지 않아요)
@@ -96,6 +93,7 @@ Supabase (서울) ── 카카오 · Google 로그인 · Postgres + RLS · 비�
    (`enabled` 는 env() 가 안 되고 true/false 를 직접 적어야 해요. 열쇠가 비어 있는 채로 켜지 않아요.)
 
 ### 출시 전에 한 번 더
+- 내 계정에서 **실제 리포트 1개**를 써 보려면: 내 Claude API 키를 기록 탭에 넣고(요금은 내 계정, Haiku 약 15원) 수업 하나를 올리거나 '리포트 쓰기'.
 - 예시 수업에 **선생님 목소리**가 나와요. 공개 사이트 · 새 계정 예시로 쓰는 것을 선생님께 알리고 동의를 받아 두세요 (안 되면 `seed-sample` 로 다른 수업, 공개 사이트의 수업도 바꾸기).
 - 이름: App Store 에 같은 이름 'SpeakLoop' 앱이 있어요. 상표를 확인하거나 이름을 바꿀지 정해요.
 - Mac: 전원 연결 시 잠자기 끄기(시스템 설정 → 배터리/에너지), 메뉴 막대 앱 '로그인할 때 자동으로 켜기'.
@@ -105,7 +103,8 @@ Supabase (서울) ── 카카오 · Google 로그인 · Postgres + RLS · 비�
 
 | 할 일 | 방법 |
 |---|---|
-| 상태 · 이번 달 사용량 · 비용 · 최근 가입 | `uv run pipeline/service.py status` |
+| 상태 · 이번 달 사용량 · 리포트 요금 어림(사용자 키) · 최근 가입 | `uv run pipeline/service.py status` |
+| 사용자 키 문제 | 키 자체는 운영자도 화면 · 표에서 볼 수 없음(Vault). 지울 때: 사용자가 기록 탭에서, 또는 `delete from public.api_keys where user_id = '<id>';` (트리거가 Vault 것도 지움) |
 | 처리 워커만 따로 켜기 (스튜디오 없이) | `uv run pipeline/service.py worker` |
 | 새 수업 받기 닫기 / 열기 | `uv run pipeline/service.py close` / `open` (닫으면 올리기 화면에 '곧 열어요') |
 | 로그인을 통째로 닫기 | `docs/js/core.js` 의 `ACCOUNTS_OPEN: false` → `sw.js` VERSION 올리고 배포 |
@@ -120,7 +119,7 @@ Supabase (서울) ── 카카오 · Google 로그인 · Postgres + RLS · 비�
 ## 시험 (`tests/`)
 
 돈이 드는 호출 없이 돌려요. 자세한 것은 [tests/README.md](../tests/README.md).
-- `tests/sql`: 마이그레이션 + RLS · 동의 · 한도 · 리포트 모델 · 지우기 · 탈퇴 (49개 확인)
-- `tests/worker`: 가짜 Supabase · 가짜 Claude API 로 대화 파일 · 녹음 작업을 끝까지 (녹음은 실제 Whisper · 화자 구분 · 발음 분석), 고른 모델이 API 요청까지 가는지(Haiku 는 폴백 없이)
-- `tests/ui`: Chrome 으로 로그인 전 화면(미리 보기 → 사용법 → 로그인, 켜진 로그인 방법만 버튼), 가짜 supabase-js 로 계정 화면 전체 흐름(모델 고르기 포함)
+- `tests/sql`: 마이그레이션 + RLS · 동의 · 한도 · 리포트 모델 · 사용자 키(Vault 흉내) · 리포트만 쓰기 · 지우기 · 탈퇴 (73개 확인)
+- `tests/worker`: 가짜 Supabase · 가짜 Claude API 로 대화 파일 · 녹음 작업을 끝까지 (녹음은 실제 Whisper · 화자 구분 · 발음 분석), 사용자 키로 부르는지, 키 없음 · 틀린 키 → 리포트 없이, 리포트만 쓰기, 고른 모델(Haiku 는 폴백 없이)
+- `tests/ui`: Chrome 으로 로그인 전 화면(미리 보기 → 사용법 → 로그인, 켜진 로그인 방법만 버튼), 가짜 supabase-js 로 계정 화면 전체 흐름(키 넣기 · 모델 고르기 · 리포트 쓰기 포함)
 - `tests/live`: **실제 Supabase** 에서 처음부터 끝까지 (익명 로그인을 잠깐 켰다가 끄고, 시험 계정은 지움 · Claude API 는 가짜)

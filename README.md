@@ -18,7 +18,8 @@
 폰과 PC 브라우저에서 모두 쓸 수 있어요. 홈 화면에 추가하면 앱처럼 열려요.
 
 > **누구나 카카오 · Google 로그인으로 써요 (서비스).** 로그인 전에는 **미리 보기**예요: 사이트에 있는 수업을 예시로 둘러보고 **사용법**(`#/guide`)을 봐요.
-> 로그인하면 내 계정에 예시 수업 1개가 들어가요. 내 녹음(mp3 · m4a …)이나 대화 파일(vtt · srt · txt)을 올리고 리포트 AI(빠르게 · 균형 · 꼼꼼하게)를 고르면 내 수업이 돼요.
+> 로그인하면 내 계정에 예시 수업 1개가 들어가요. 내 녹음(mp3 · m4a …)이나 대화 파일(vtt · srt · txt)을 올리면 내 수업이 돼요.
+> 교정 리포트는 **내 Claude API 키**(기록 탭)로 써요 — 요금은 내 Anthropic 계정에, 키가 없으면 리포트 없이 받아 적기 · 발음 분석 · 연습까지.
 > 구조 · 정한 것 · 출시 순서 · 운영은 [notes/launch.md](notes/launch.md)에 있어요.
 >
 > **설치판도 있어요.** Apple 칩 Mac에 명령 한 줄로 설치하면 내 수업 녹음으로 똑같이 써요.
@@ -90,7 +91,7 @@
 | 받아 적기 | Whisper large-v3-turbo (`mlx-community/whisper-large-v3-turbo`) | Mac (무료, 로컬) |
 | 나/선생님 구분 | pyannote segmentation 3.0 + WeSpeaker ResNet34 (sherpa-onnx) | Mac (무료, 로컬) |
 | 발음 판정 (수업 발음 표시 · 💻 정밀 분석) | wav2vec2 XLSR-53 음소 인식 (`facebook/wav2vec2-xlsr-53-espeak-cv-ft`) + eSpeak NG 발음 사전 | Mac (무료, 로컬) |
-| 교정 리포트 (서비스 · 로그인 계정) | 올릴 때 고름: Claude Haiku 5.5 (`claude-haiku-5-5`, 빠르게) · Sonnet 5.5 (`claude-sonnet-5-5`, 균형 · 기본) · Opus 5.5 (`claude-opus-5-5`, 꼼꼼하게) — effort medium, JSON 스키마, 글만 읽고 소리는 듣지 않음 | Claude API (`report.py --engine api --model …`, 운영자 키) |
+| 교정 리포트 (서비스 · 로그인 계정) | 올릴 때 고름: Claude Haiku 5.5 (`claude-haiku-5-5`, 빠르게) · Sonnet 5.5 (`claude-sonnet-5-5`, 균형 · 기본) · Opus 5.5 (`claude-opus-5-5`, 꼼꼼하게) — effort medium, JSON 스키마, 글만 읽고 소리는 듣지 않음 | Claude API (`report.py --engine api --model …`, **사용자 본인 키** — Supabase Vault) |
 | 교정 리포트 (주인 Mac · 설치판) | Claude Opus 5.5 (`claude-opus-5-5`) | Claude Code (구독) |
 | 교정 리포트 (설치한 사람이 고르면) | ChatGPT · Codex (`codex exec`, 그 계정의 기본 모델) | ChatGPT 계정 |
 | "기계가 알아들었나" | 브라우저 내장 음성인식 (Web Speech API, 크롬은 Google 음성인식) | 폰·PC 브라우저 |
@@ -121,8 +122,9 @@
 ### 서비스: 미리 보기 → 로그인(카카오 · Google) → ＋ 수업 추가 (누구나)
 
 1. 사이트에서 예시 수업과 **사용법**을 둘러본 뒤 **로그인**(카카오 · Google) → 약관 동의 → 내 계정에 예시 수업이 들어가요.
-2. **＋ 수업 추가**에서 리포트 AI(빠르게 Haiku · 균형 Sonnet · 꼼꼼하게 Opus)를 고르고, 녹음(mp3 · m4a · wav …, 50MB · 90분 이하)이나 대화 파일(줌 · 팀즈 · 구글 미트 자막 vtt · srt, 클로바노트 · 카카오톡 대화 내보내기 txt)을 끌어다 놓아요. 파일 이름의 날짜를 읽어요.
-3. 운영자 Mac 의 서비스 워커(`pipeline/service.py`, 스튜디오가 켜 둠)가 처리해요: 받기 → 받아 적기 · 목소리 나누기 → **나 / 상대 확인**(화면에서 ▶로 듣고 답함) → 발음 분석 → 리포트(Claude API) → 저장. 원본 파일은 끝나면 바로 지워요.
+2. (선택) **기록 탭 → 내 Claude API 키**를 넣으면 교정 리포트까지 만들어요 (요금은 내 Anthropic 계정, 리포트 1개 Haiku 약 15원 · Sonnet 약 300원 · Opus 약 600원). 키는 Supabase Vault 에 암호화해 두고 화면엔 끝 4자리만 보여요.
+3. **＋ 수업 추가**에서 (키가 있으면) 리포트 AI(빠르게 Haiku · 균형 Sonnet · 꼼꼼하게 Opus)를 고르고, 녹음(mp3 · m4a · wav …, 50MB · 90분 이하)이나 대화 파일(줌 · 팀즈 · 구글 미트 자막 vtt · srt, 클로바노트 · 카카오톡 대화 내보내기 txt)을 끌어다 놓아요. 파일 이름의 날짜를 읽어요.
+4. 운영자 Mac 의 서비스 워커(`pipeline/service.py`, 스튜디오가 켜 둠)가 처리해요: 받기 → 받아 적기 · 목소리 나누기 → **나 / 상대 확인**(화면에서 ▶로 듣고 답함) → 발음 분석 → (키가 있으면) 리포트(그 사람 키로 Claude API) → 저장. 원본 파일은 끝나면 바로 지워요. 리포트 없는 수업은 나중에 리포트 탭의 **'리포트 쓰기'**로 써요.
 4. 대화 파일은 음성이 없어서 발음 분석 없이 리포트와 따라 말하기만 돼요 (`pipeline/textlesson.py`가 이름 붙은 줄을 읽음).
 - 한도: 한 사람 한 달 4개, 서비스 전체 100개 (`service_config`). 새 수업 받기는 `service.py open` / `close`. 운영 명령은 [notes/launch.md](notes/launch.md#운영).
 
@@ -247,7 +249,7 @@ pipeline/   process.py(전체 처리) audio · transcribe · diarize · segment 
 supabase/   migrations/(표 · RLS · RPC · 저장소 규칙) config.jsonc(로그인 설정 — 꼭 필요한 것만)
 tests/      sql(마이그레이션) · worker(서비스 워커) · ui(화면, Chrome) — tests/README.md
 notes/      launch.md(서비스 출시: 정한 것 · 순서 · 운영) service-plan.md(지난 계획)
-.env        (git 제외) Supabase 주소 · 비밀 키 · Claude API 키 — .env.example 참고
+.env        (git 제외) Supabase 주소 · 비밀 키 · DB 비밀번호 · 카카오 · Google 로그인 열쇠 — .env.example 참고
 mac/        SpeakLoop.swift(메뉴 막대 앱) · build.sh(→ ~/Applications/SpeakLoop.app)
 SpeakLoop 스튜디오.command   터미널 창으로 스튜디오 켜기 (메뉴 막대 앱 대신 쓸 때)
 install.sh  다른 사람의 Mac에 한 줄 설치 (개인 모드: 데이터는 mydata/)

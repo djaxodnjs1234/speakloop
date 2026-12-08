@@ -1,4 +1,4 @@
-"""SpeakLoop 서비스(카카오 로그인 계정)의 처리 워커 — Supabase 에 올라온 녹음 · 대화 파일을 처리한다.
+"""SpeakLoop 서비스(로그인 계정: 카카오 · Google)의 처리 워커 — Supabase 에 올라온 녹음 · 대화 파일을 처리한다.
 
   uv run pipeline/service.py worker                  # 계속 돌며 처리 (스튜디오 · 메뉴 막대 앱이 켜져 있으면 저절로 같이 돈다)
   uv run pipeline/service.py once                    # 줄에 선 일감 하나만 처리하고 끝 (시험용)
@@ -6,12 +6,15 @@
   uv run pipeline/service.py seed-sample 2026-11-20  # 새 계정에 넣어 줄 예시 수업 (공개 사이트의 수업 하나)
   uv run pipeline/service.py copy-lesson 2026-12-04 --to <사용자 id>   # 이 Mac 의 수업을 계정으로 옮기기
   uv run pipeline/service.py sweep                   # 탈퇴 · 지운 수업 · 끝난 작업의 남은 파일 지우기
+  uv run pipeline/service.py open | close            # 새 수업 받기 열기 · 닫기
 
-설정(루트의 .env, git 제외): SUPABASE_URL · SUPABASE_SECRET_KEY(서버 전용 비밀 키) · ANTHROPIC_API_KEY
+설정(루트의 .env, git 제외): SUPABASE_URL · SUPABASE_SECRET_KEY(서버 전용 비밀 키)
+리포트는 운영자 키가 아니라 그 사용자의 Claude API 키(Supabase Vault, job_api_key)로 쓴다. 키가 없으면 리포트 없이 저장.
 처리 순서
   녹음   : 받기 → 받아 적기 · 화자 구분(process.py --no-pron) → 재생용 음성 올리기 → 나/상대 확인(화면에서 답)
-           → 발음 분석(process.py --redo-pron) → 리포트(report.py --engine api) → 수업 저장 · 덱 다시 만들기 → 원본 지우기
-  대화 파일: 받기 → 읽기(textlesson) → 나/상대 확인 → 리포트 → 수업 저장
+           → 발음 분석(process.py --redo-pron) → (키가 있으면) 리포트(report.py --engine api --model …) → 수업 저장 · 덱 다시 만들기 → 원본 지우기
+  대화 파일: 받기 → 읽기(textlesson) → 나/상대 확인 → (키가 있으면) 리포트 → 수업 저장
+  리포트만 : 이미 있는 수업(lessons 표)을 작업 폴더에 풀고 → 리포트 → analysis · 목록 요약 · 덱만 고침
 작업마다 work/svc/<작업 id> 를 SPEAKLOOP_HOME 으로 따로 쓴다(common.py) — 목소리 프로필 · 결과가 다른 사람과 섞이지 않는다.
 목소리 프로필(생체 정보에 가까움)은 저장하지 않는다. 그래서 수업마다 나/상대를 한 번 묻는다.
 """
@@ -53,9 +56,12 @@ STEPS = {  # 화면(js/account.js)의 단계 이름과 같게
     "audio": ["fetch", "process", "speaker", "pron", "report", "save"],
     "text": ["fetch", "read", "speaker", "report", "save"],
 }
-USER_MSG = {  # 리포트 AI 문제는 운영 쪽 문제라 사용자에게는 짧게
-    "login": "리포트 AI 연결에 문제가 있어 잠시 멈췄어요. 운영자가 확인하고 있어요. 잠시 뒤 '다시 시도'를 눌러 주세요.",
-    "limit": "지금 리포트를 쓰는 사람이 많아요. 잠시 뒤 '다시 시도'를 눌러 주세요.",
+# 리포트는 사용자 본인의 Claude API 키로 쓴다 → 키 문제는 사용자가 고칠 수 있게 알려 준다
+KEY_FIX = "기록 탭 → 내 Claude API 키에서 확인한 뒤, 수업 화면의 '리포트 쓰기'를 눌러 주세요."
+USER_MSG = {
+    "login": "내 Claude API 키가 맞지 않거나 쓸 수 없는 키예요. " + KEY_FIX,
+    "credit": "내 Claude API 키의 크레딧(잔액)이 부족해요. platform.claude.com 결제에서 채운 뒤 수업 화면의 '리포트 쓰기'를 눌러 주세요.",
+    "limit": "내 Claude API 키의 사용량 한도에 걸렸어요. 잠시 뒤 수업 화면의 '리포트 쓰기'를 다시 눌러 주세요.",
 }
 
 
@@ -76,8 +82,8 @@ def configured() -> bool:
 
 
 def can_work() -> bool:
-    """일감을 받아도 되나: Supabase 설정 + 리포트용 Claude API 키. 키가 없으면 받아 놓고 리포트에서 실패하니 아예 받지 않는다."""
-    return configured() and bool(os.environ.get("ANTHROPIC_API_KEY"))
+    """일감을 받아도 되나: Supabase 설정만 있으면 된다. 리포트는 작업마다 그 사용자의 키(Vault)로 쓴다 — 운영자 키는 쓰지 않음."""
+    return configured()
 
 
 def now() -> str:
@@ -184,9 +190,9 @@ class Runner:
             self.done.append(sid)
         self.set(steps_done=self.done, log=list(self.logs))
 
-    def run_py(self, args: list[str], timeout: int = 3600) -> tuple[int, list[str]]:
+    def run_py(self, args: list[str], timeout: int = 3600, env: dict | None = None) -> tuple[int, list[str]]:
         out: list[str] = []
-        p = subprocess.Popen(PY + args, cwd=ROOT, env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        p = subprocess.Popen(PY + args, cwd=ROOT, env=env or self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              text=True, bufsize=1)
         t0 = time.time()
         assert p.stdout is not None
@@ -208,6 +214,8 @@ class Runner:
         (self.home / "recordings").mkdir(parents=True, exist_ok=True)
         if self.kind == "audio":
             self.run_audio()
+        elif self.kind == "report":
+            self.run_report_only()
         else:
             self.run_text()
 
@@ -304,21 +312,48 @@ class Runner:
                  speaker={"kind": "audio", "media": self.media_path, "me": me, "t": t})
         self.note("나/상대 확인을 기다려요")
 
+    # 리포트: 그 사용자의 키(Vault)로. 키가 없으면 건너뛰고, 키 문제로 못 쓰면 리포트 없이 저장한다(나중에 '리포트 쓰기').
+    def api_key(self) -> str | None:
+        try:
+            k = self.sb.rpc("job_api_key", {"p_job": self.id})
+        except SupabaseError as e:
+            self.note(f"키를 꺼내지 못했어요: {e}")
+            return None
+        return k if isinstance(k, str) and k else None
+
+    def write_settings(self, audio: bool) -> None:
+        """그 사람의 설정(수업 설명 · 수준)을 리포트 프롬프트의 학습자 소개로"""
+        prof = (self.sb.select("profiles", {"id": f"eq.{self.uid}", "select": "settings"}) or [{}])[0]
+        s = dict(settings.DEFAULTS)
+        s.update({k: v for k, v in (prof.get("settings") or {}).items() if k in s and v})
+        if not audio and not (prof.get("settings") or {}).get("lesson_desc"):
+            s["lesson_desc"] = "영어 대화(글로 받아 적은 것)"
+        write_json(self.home / "profile" / "settings.json", s, pretty=True)
+
+    def write_report(self, key: str, audio: bool) -> str | None:
+        """report.py 를 그 사람의 키로. 반환: 실패하면 사용자에게 보여 줄 문장, 성공하면 None"""
+        self.write_settings(audio)
+        rc, out = self.run_py(["pipeline/report.py", self.lid, "--engine", "api", "--model", self.model],
+                              timeout=40 * 60, env={**self.env, "ANTHROPIC_API_KEY": key})
+        if rc == 0:
+            return None
+        kind = next((l[12:] for l in reversed(out) if l.startswith("ERROR_KIND: ")), "failed")
+        msg = next((l[7:] for l in reversed(out) if l.startswith("ERROR: ")), "")
+        return USER_MSG.get(kind) or msg or "리포트를 쓰지 못했어요."
+
     def report_and_save(self, audio: bool) -> None:
-        if "report" not in self.done:
-            self.step("report")
-            prof = (self.sb.select("profiles", {"id": f"eq.{self.uid}", "select": "settings"}) or [{}])[0]
-            s = dict(settings.DEFAULTS)
-            s.update({k: v for k, v in (prof.get("settings") or {}).items() if k in s and v})
-            if not audio and not (prof.get("settings") or {}).get("lesson_desc"):
-                s["lesson_desc"] = "영어 대화(글로 받아 적은 것)"
-            write_json(self.home / "profile" / "settings.json", s, pretty=True)
-            rc, out = self.run_py(["pipeline/report.py", self.lid, "--engine", "api", "--model", self.model], timeout=40 * 60)
-            if rc != 0:
-                kind = next((l[12:] for l in reversed(out) if l.startswith("ERROR_KIND: ")), "failed")
-                msg = next((l[7:] for l in reversed(out) if l.startswith("ERROR: ")), "")
-                raise Fail(USER_MSG.get(kind) or msg or "리포트를 쓰지 못했어요. '다시 시도'를 눌러 주세요.")
-            self.finish("report")
+        report_error = None
+        if self.job.get("report") and "report" not in self.done:
+            key = self.api_key()
+            if not key:
+                self.note("내 Claude API 키가 없어 리포트 없이 저장해요")
+            else:
+                self.step("report")
+                report_error = self.write_report(key, audio)
+                if report_error:
+                    self.note("리포트를 못 써서 리포트 없이 저장해요: " + report_error)
+                else:
+                    self.finish("report")
         self.step("save")
         d = self.home / "data" / "lessons" / self.lid
         tr, pr, an = read_json(d / "transcript.json"), read_json(d / "pron.json"), read_json(d / "analysis.json")
@@ -335,12 +370,43 @@ class Runner:
             self.sb.remove("uploads", [self.job["file_path"]])  # 원본은 처리 뒤 바로 지운다
         except SupabaseError as e:
             self.note(f"원본 지우기 실패(나중에 sweep): {e}")
+        self.done_with(entry, an, report_error)
+
+    def run_report_only(self) -> None:
+        """이미 있는 내 수업에 리포트만 (request_report). 실패하면 수업은 그대로 두고 작업만 '멈춤'."""
+        rows = self.sb.select("lessons", {"user_id": f"eq.{self.uid}", "id": f"eq.{self.lid}", "select": "kind,transcript,pron"})
+        if not rows:
+            raise Fail("수업을 찾지 못했어요. 지워졌을 수 있어요.")
+        les = rows[0]
+        audio = les.get("kind") == "audio"
+        d = self.home / "data" / "lessons" / self.lid
+        write_json(d / "transcript.json", les["transcript"])
+        if les.get("pron"):
+            write_json(d / "pron.json", les["pron"])
+        key = self.api_key()
+        if not key:
+            raise Fail("내 Claude API 키가 없어요. 기록 탭 → 내 Claude API 키를 넣은 뒤 다시 해 주세요.")
+        self.step("report")
+        err = self.write_report(key, audio)
+        if err:
+            raise Fail(err)
+        self.finish("report")
+        self.step("save")
+        tr, pr, an = les["transcript"], les.get("pron"), read_json(d / "analysis.json")
+        an["model"] = API_MODELS[self.model]["model"]
+        entry = index.lesson_entry(tr, pr, an)
+        self.sb.update_where("lessons", {"user_id": f"eq.{self.uid}", "id": f"eq.{self.lid}"}, {"analysis": an, "summary": entry})
+        rebuild_deck(self.sb, self.uid)
+        self.done_with(entry, an, None)
+
+    def done_with(self, entry: dict, an: dict | None, report_error: str | None) -> None:
         usage = read_json(self.home / "work" / self.lid / "report_usage.json", {}) or {}
         self.finish("save")
         self.set(status="done", step=None, error=None,
                  result={"title": entry["title"], "corrections": entry["corrections"], "me_ratio": entry["me_ratio"],
-                         "model": self.model, "usage": usage.get("total")})
-        self.note(f"✓ 끝 · 리포트 ${(usage.get('total') or {}).get('usd') or 0:.2f}")
+                         "report": bool(an), "report_error": report_error, "model": self.model if an else None,
+                         "usage": usage.get("total")})
+        self.note(f"✓ 끝 · {'리포트 $' + format((usage.get('total') or {}).get('usd') or 0, '.2f') + ' (내 키)' if an else '리포트 없음'}")
         shutil.rmtree(self.home, ignore_errors=True)
 
     def tr_path(self) -> Path:
@@ -461,7 +527,7 @@ def worker_loop(stop: threading.Event | None = None, once: bool = False) -> None
 
 
 def start_background() -> threading.Thread | None:
-    """스튜디오가 켜질 때 부른다. 설정(Supabase · Claude API 키)이 없으면 아무것도 하지 않는다."""
+    """스튜디오가 켜질 때 부른다. Supabase 설정이 없으면 아무것도 하지 않는다."""
     if not can_work():
         return None
     t = threading.Thread(target=worker_loop, daemon=True, name="speakloop-service")
@@ -525,8 +591,6 @@ def copy_lesson(lids: list[str], uid: str) -> None:
 def status() -> None:
     sb = Supabase()
     cfg = sb.select("service_config", {"select": "*"})[0]
-    if not can_work():
-        print("⚠️ .env 에 ANTHROPIC_API_KEY 가 없어서 워커가 일감을 받지 않아요 (notes/launch.md 3번)")
     month = datetime.now(timezone.utc).strftime("%Y-%m-01")
     jobs = sb.select("jobs", {"select": "status,model,result", "created_at": f"gte.{month}"})
     cnt: dict[str, int] = {}
@@ -548,8 +612,6 @@ def status() -> None:
 def set_open(on: bool) -> None:
     """새 수업 받기를 열고 닫는다 (service_config.open). 닫으면 올리기 화면에 '곧 열어요'가 보이고 request_upload 가 거절한다."""
     sb = Supabase()
-    if on and not can_work():
-        print("⚠️ 이 Mac 의 .env 에 ANTHROPIC_API_KEY 가 없어서 워커가 일감을 받지 않아요. 열어도 올린 수업이 처리되지 않고 기다려요.")
     sb.update("service_config", {"id": 1}, {"open": on, "updated_at": now()})
     cfg = sb.select("service_config", {"select": "open"})[0]
     print(f"새 수업 받기: {'열림' if cfg['open'] else '닫힘'}")
@@ -572,7 +634,7 @@ def main() -> None:
     a = ap.parse_args()
     if a.cmd in ("worker", "once"):
         if not can_work():
-            raise SystemExit("SUPABASE_URL · SUPABASE_SECRET_KEY · ANTHROPIC_API_KEY 가 다 있어야 해요. 루트의 .env 에 적어 주세요 (notes/launch.md).")
+            raise SystemExit("SUPABASE_URL · SUPABASE_SECRET_KEY 가 있어야 해요. 루트의 .env 에 적어 주세요 (notes/launch.md).")
         try:
             worker_loop(once=a.cmd == "once")
         except KeyboardInterrupt:

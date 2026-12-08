@@ -64,6 +64,10 @@
     need_agree: '먼저 약관에 동의해 주세요.',
     closed: '지금은 새 수업을 받지 않아요. 곧 열어요 — 그동안 예시 수업으로 연습해 보세요.',
     bad_model: '리포트 AI 를 다시 골라 주세요.',
+    need_abroad: '리포트를 쓰려면 국외 이전(Anthropic) 동의가 필요해요.',
+    bad_key: 'Claude API 키 모양이 아니에요. sk-ant- 로 시작하는 키를 붙여 넣어 주세요.',
+    need_key: '먼저 기록 탭에서 내 Claude API 키를 넣어 주세요.',
+    busy: '이 수업은 지금 처리 중이에요. 끝난 뒤 다시 해 주세요.',
     service_full: '이번 달 서비스 처리량이 다 찼어요. 다음 달 1일에 다시 열려요.',
     quota: '이번 달 올리기 횟수를 다 썼어요. 매달 1일에 다시 채워져요.',
     too_big: '파일이 너무 커요. 50MB 이하로 올려 주세요 (m4a · mp3 권장).',
@@ -209,7 +213,7 @@
   var rowP = {}, listP = null, deckP = null, urls = {};
   function row(id) {
     if (!rowP[id]) {
-      rowP[id] = q(A.sb.from('lessons').select('id,date,kind,transcript,pron,analysis,audio_path').eq('id', id).maybeSingle())
+      rowP[id] = q(A.sb.from('lessons').select('id,date,kind,is_sample,transcript,pron,analysis,audio_path').eq('id', id).maybeSingle())
         .then(function (r) { if (!r) throw new Error('not_found'); return r; });
       rowP[id].catch(function () { delete rowP[id]; });
     }
@@ -254,7 +258,7 @@
     };
     D.transcript = function (id) {
       return row(id).then(function (r) {
-        var tr = Object.assign({}, r.transcript, { id: r.id, kind: r.kind });
+        var tr = Object.assign({}, r.transcript, { id: r.id, kind: r.kind, sample: !!r.is_sample });
         tr.date = tr.date || String(r.date).slice(0, 10);
         return audioUrl(r.audio_path).then(function (u) { tr.audio = u; return tr; });
       });
@@ -387,7 +391,6 @@
         item('age', '[필수] 만 14세 이상이에요') +
         item('terms', '[필수] <a href="#/terms" data-legal="terms">이용약관</a>에 동의해요') +
         item('privacy', '[필수] <a href="#/privacy" data-legal="privacy">개인정보 수집 · 이용</a>에 동의해요', SL.Legal.collectTable()) +
-        item('abroad', '[필수] 교정 리포트를 쓰기 위한 <b>개인정보 국외 이전</b>(Anthropic, 미국)에 동의해요', SL.Legal.abroadTable()) +
         '<p class="muted sm">녹음에 다른 사람(선생님 등)의 목소리가 들어 있으면, 그 사람에게 이 서비스로 분석한다는 걸 알리고 올려 주세요.</p>' +
         '<button class="btn primary big" data-agree disabled>동의하고 시작하기</button>' +
         '<p class="muted sm">동의하면 내 계정에 <b>예시 수업 1개</b>를 넣어 드려요. 둘러본 뒤 내 녹음을 올려 보세요.</p>' +
@@ -431,22 +434,24 @@
   var MODEL_NAME = {};
   MODELS.forEach(function (m) { MODEL_NAME[m[0]] = m[2]; });
   var MODEL_KEY = 'speakloop.model';
+  var PRICE = '빠르게 약 15원 · 균형 약 300원 · 꼼꼼하게 약 600원';   // report.py API_MODELS 요금 기준 어림 (notes/launch.md 비용)
   function pickedModel() { var m = SL.store.get(MODEL_KEY); return MODEL_NAME[m] ? m : 'sonnet'; }
-  function modelPicker() {
+  function modelPicker(note) {
     var cur = pickedModel();
     return '<fieldset class="model-pick"><legend>리포트 AI <a href="#/about" class="muted sm">무엇이 다른가요?</a></legend>' +
       '<div class="rm-opts">' + MODELS.map(function (m) {
         return '<label class="rm-opt"><input type="radio" name="report-model" value="' + m[0] + '"' + (m[0] === cur ? ' checked' : '') + '>' +
           '<span><b>' + esc(m[1]) + '</b><small>' + esc(m[2].replace('Claude ', '')) + '</small></span></label>';
       }).join('') + '</div>' +
-      '<p class="muted sm" data-model-desc>' + esc(MODELS.filter(function (m) { return m[0] === cur; })[0][3]) + ' 어느 것을 골라도 올리기 횟수는 1개씩이에요.</p></fieldset>';
+      '<p class="muted sm" data-model-desc>' + esc(MODELS.filter(function (m) { return m[0] === cur; })[0][3]) + '</p>' +
+      (note ? '<p class="muted sm">' + note + ' 요금은 내 Anthropic 계정에 청구돼요 (리포트 1개 ' + PRICE + ').</p>' : '') + '</fieldset>';
   }
   function bindModelPicker(root) {
     $$('input[name="report-model"]', root).forEach(function (r) {
       r.onchange = function () {
         SL.store.set(MODEL_KEY, r.value);
         var m = MODELS.filter(function (x) { return x[0] === r.value; })[0];
-        $('[data-model-desc]', root).textContent = m[3] + ' 어느 것을 골라도 올리기 횟수는 1개씩이에요.';
+        $('[data-model-desc]', root).textContent = m[3];
       };
     });
   }
@@ -455,12 +460,129 @@
     return '<span class="prov-badge ' + (p === 'google' ? 'google' : 'kakao') + '">' + esc(A.providerName(p)) + '</span>';
   }
 
+  /* ---------------- 내 Claude API 키 (기록 탭 → 내 계정) ----------------
+     교정 리포트는 사용자 본인의 키로 쓴다 (운영자 비용 0). 키는 Supabase Vault 에 암호화해 두고 화면에는 끝 4자리만.
+     키를 넣을 때 국외 이전(Anthropic) 동의를 받는다. */
+  function keyBox(s) {
+    var more = '<details class="key-more"><summary>어떻게 쓰이나요?</summary><ul class="plain">' +
+      '<li>리포트를 쓸 때만, 받아 적은 글을 <b>내 키로</b> Anthropic(Claude)에 보내요. 요금은 내 Anthropic 계정에 청구돼요 (리포트 1개 ' + PRICE + ').</li>' +
+      '<li>키는 암호화해 저장하고, 처리 컴퓨터가 리포트를 쓸 때만 꺼내요. 화면에는 끝 4자리만 보여요. 지우면 바로 없어져요.</li>' +
+      '<li>키 만들기: <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a> → API Keys. 결제(Billing)에서 크레딧을 넣고 <b>월 사용 한도</b>를 걸어 두면 안심이에요.</li>' +
+      '</ul></details>';
+    if (s.key) {
+      return '<div class="key-box" data-keybox><h4>🔑 내 Claude API 키</h4>' +
+        '<p><code>' + esc(s.key) + '</code> <span class="good-txt sm">저장됨 · 올리는 수업에 교정 리포트까지 만들어요</span></p>' +
+        '<div class="set-btns"><button class="btn sm" data-key-edit>바꾸기</button><button class="btn sm" data-key-del>지우기</button></div>' +
+        '<div data-key-form hidden>' + keyForm() + '</div>' + more + '</div>';
+    }
+    return '<div class="key-box" data-keybox><h4>🔑 내 Claude API 키 <span class="muted sm">(선택)</span></h4>' +
+      '<p class="muted sm">키가 없으면 받아 적기 · 발음 분석 · 연습까지 만들어요. 키를 넣으면 <b>교정 리포트</b>도 만들어요.</p>' +
+      '<div data-key-form>' + keyForm() + '</div>' + more + '</div>';
+  }
+  function keyForm() {
+    return '<input type="password" class="key-in" data-key-in placeholder="sk-ant-…" autocomplete="off" spellcheck="false">' +
+      '<label class="key-agree"><input type="checkbox" data-key-agree> <span>[필수] 리포트를 쓸 때 받아 적은 수업 글이 <b>Anthropic(미국)으로 국외 이전</b>되는 것에 동의해요</span></label>' +
+      '<details><summary class="muted sm">국외 이전 자세히</summary>' + SL.Legal.abroadTable() + '</details>' +
+      '<div class="set-btns"><button class="btn primary sm" data-key-save>키 저장</button></div>';
+  }
+  function bindKeyBox(root) {
+    var box = $('[data-keybox]', root);
+    if (!box) return;
+    var edit = $('[data-key-edit]', box), del = $('[data-key-del]', box), save = $('[data-key-save]', box);
+    if (edit) edit.onclick = function () { $('[data-key-form]', box).hidden = false; edit.hidden = true; $('[data-key-in]', box).focus(); };
+    if (del) del.onclick = function () {
+      if (!confirm('내 Claude API 키를 지울까요? 앞으로 올리는 수업은 리포트 없이 만들어요.')) return;
+      del.disabled = true;
+      q(A.sb.rpc('delete_api_key')).then(loadStatus).then(function () { SL.toast('키를 지웠어요'); redraw(); },
+        function (e) { del.disabled = false; SL.toast(errText(e), 3000); });
+    };
+    if (save) save.onclick = function () {
+      var k = $('[data-key-in]', box).value.trim(), agree = $('[data-key-agree]', box).checked;
+      if (!/^sk-ant-[A-Za-z0-9_-]{20,}$/.test(k)) return SL.toast(ERR.bad_key, 3500);
+      if (!agree) return SL.toast(ERR.need_abroad, 3000);
+      save.disabled = true;
+      q(A.sb.rpc('save_api_key', { p_key: k, p_agree: true })).then(loadStatus).then(function () {
+        SL.toast('✓ 키를 저장했어요. 이제 교정 리포트까지 만들어요', 3000); redraw();
+      }, function (e) { save.disabled = false; SL.toast(errText(e), 3500); });
+    };
+    function redraw() {   // 키 칸만 다시 그림
+      var tmp = document.createElement('div');
+      tmp.innerHTML = keyBox(A.status || {});
+      box.replaceWith(tmp.firstChild);
+      bindKeyBox(root);
+    }
+  }
+  // 올리기 화면 등의 '내 Claude API 키' 링크 → 기록 탭의 키 칸으로
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-goto-key]');
+    if (!a) return;
+    try { sessionStorage.setItem('speakloop.gotokey', '1'); } catch (x) { /* 무시 */ }
+  });
+  UI.focusKey = function (root) {
+    var go = false;
+    try { go = sessionStorage.getItem('speakloop.gotokey') === '1'; sessionStorage.removeItem('speakloop.gotokey'); } catch (x) { /* 무시 */ }
+    var box = go && $('[data-keybox]', root);
+    if (box) setTimeout(function () { box.scrollIntoView({ block: 'center' }); var i = $('[data-key-in]', box); if (i && !i.closest('[hidden]')) i.focus(); }, 100);
+  };
+
+  /* ---------------- 리포트 없는 내 수업: '리포트 쓰기' (player.js 의 리포트 칸) ---------------- */
+  UI.noReport = function (el, tr) {
+    if (!A.on() || tr.sample) return false;
+    var box = document.createElement('div');
+    box.className = 'empty-card no-report';
+    box.innerHTML = '<p class="muted sm">확인하는 중…</p>';
+    el.appendChild(box);
+    var timer = null;
+    function draw() {
+      clearTimeout(timer);
+      if (!box.isConnected) return;
+      Promise.all([loadStatus(), q(A.sb.from('jobs').select('id,kind,status,error,result,created_at').eq('lesson_id', tr.id)
+        .order('created_at', { ascending: false }).limit(1))]).then(function (r) {
+        if (!box.isConnected) return;
+        var s = r[0] || {}, last = (r[1] || [])[0], h = '';
+        if (last && last.kind === 'report' && (last.status === 'queued' || last.status === 'running')) {
+          box.innerHTML = '<p>📝 <b>리포트를 쓰는 중이에요</b> — 보통 1~3분 걸려요. 끝나면 여기에 바로 보여요.</p>' +
+            (s.worker === false ? '<p class="muted sm">처리 컴퓨터가 잠시 쉬고 있어요. 켜지면 바로 써요.</p>' : '');
+          timer = setTimeout(draw, 5000);
+          return;
+        }
+        if (last && last.kind === 'report' && last.status === 'done') {   // 방금 끝남 → 수업을 다시 읽어 리포트를 보여 줌
+          SL.data.reset();
+          SL.Player.destroy();   // 같은 수업이면 탭만 바꾸므로, 닫고 새로 연다
+          if (SL.route) SL.route();
+          return;
+        }
+        var why = last && last.status === 'error' && last.kind === 'report' ? last.error
+          : last && last.result && last.result.report_error;
+        h += '<p>이 수업은 아직 <b>교정 리포트</b>가 없어요.</p>' + (why ? '<p class="amber sm">지난번에 못 쓴 이유: ' + esc(why) + '</p>' : '');
+        if (s.key) {
+          h += modelPicker('내 키(' + esc(s.key) + ')로 써요.') + '<button class="btn primary" data-write>📝 리포트 쓰기</button>';
+        } else {
+          h += '<p class="muted sm">교정 리포트는 <b>내 Claude API 키</b>로 만들어요 (요금은 내 Anthropic 계정에, 리포트 1개 ' + PRICE + ').</p>' +
+            '<a class="btn primary" href="#/stats" data-goto-key>🔑 내 키 넣기</a>';
+        }
+        box.innerHTML = h;
+        bindModelPicker(box);
+        var w = $('[data-write]', box);
+        if (w) w.onclick = function () {
+          w.disabled = true;
+          q(A.sb.rpc('request_report', { p_lesson: tr.id, p_model: pickedModel() })).then(function () {
+            SL.toast('리포트를 쓰기 시작했어요', 2500); draw();
+          }, function (e) { w.disabled = false; SL.toast(errText(e), 3500); });
+        };
+      }).catch(function () { box.innerHTML = '<p class="muted sm">상태를 읽지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; });
+    }
+    draw();
+    return true;
+  };
+
   /* ---------------- #/add 수업 추가 ---------------- */
   var AUDIO_EXT = ['mp3', 'm4a', 'wav', 'aac', 'ogg', 'opus', 'flac', 'webm', 'mp4', 'mov', '3gp', 'amr'];
   var TEXT_EXT = ['txt', 'vtt', 'srt'];
   var STEPS = {
     audio: [['fetch', '파일 받기'], ['process', '받아 적기 · 목소리 나누기'], ['speaker', '나 / 상대 확인'], ['pron', '발음 분석'], ['report', '교정 리포트 쓰기'], ['save', '저장']],
-    text: [['fetch', '파일 받기'], ['read', '대화 읽기'], ['speaker', '나 / 상대 확인'], ['report', '교정 리포트 쓰기'], ['save', '저장']]
+    text: [['fetch', '파일 받기'], ['read', '대화 읽기'], ['speaker', '나 / 상대 확인'], ['report', '교정 리포트 쓰기'], ['save', '저장']],
+    report: [['report', '교정 리포트 쓰기'], ['save', '저장']]
   };
   var STATUS = { queued: '기다리는 중', running: '처리 중', need_speaker: '확인 필요', done: '완료', error: '멈춤' };
   var poll = 0;
@@ -484,7 +606,7 @@
       ' <a href="#/about">어떻게 만드나요 →</a></p></header>';
     var kinds = '<ul class="plain up-kinds">' +
       '<li>🎧 <b>녹음</b> — mp3 · m4a · wav … (' + ((A.status && A.status.max_mb) || 50) + 'MB · 90분 이하). 나와 상대, 두 사람 대화가 가장 잘 돼요.</li>' +
-      '<li>💬 <b>대화 파일</b> — 줌 · 팀즈 · 구글 미트 자막(vtt · srt), 클로바노트 · 카카오톡 대화 내보내기(txt). 음성이 없어서 리포트만 만들어요.</li>' +
+      '<li>💬 <b>대화 파일</b> — 줌 · 팀즈 · 구글 미트 자막(vtt · srt), 클로바노트 · 카카오톡 대화 내보내기(txt). 음성이 없어서 발음 분석은 빼고 만들어요.</li>' +
     '</ul>';
     if (!A.on()) {
       view.innerHTML = head + UI.guestBar() + '<section class="card">' +
@@ -496,7 +618,7 @@
     }
     view.innerHTML = head +
       '<section class="card">' +
-        '<div data-quota class="quota"></div>' + modelPicker() +
+        '<div data-quota class="quota"></div><div data-report-opt></div>' +
         '<label class="drop" data-drop><input type="file" accept="audio/*,video/mp4,video/quicktime,video/webm,.mp3,.m4a,.wav,.aac,.ogg,.opus,.flac,.webm,.mp4,.mov,.3gp,.amr,.txt,.vtt,.srt,text/plain" multiple hidden data-file>' +
           '<div class="drop-ico">📂</div><b>녹음 · 대화 파일을 여기에 끌어다 놓기</b>' +
           '<span class="muted sm">또는 눌러서 고르기</span></label>' +
@@ -505,7 +627,6 @@
       '</section>' +
       '<div data-jobs></div>';
     var drop = $('[data-drop]', view), input = $('[data-file]', view);
-    bindModelPicker(view);
     input.onchange = function () { take(input.files); input.value = ''; };
     ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
     ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
@@ -523,6 +644,14 @@
          !left ? '<span class="amber">다음 달 1일에 다시 채워져요</span>' :
          !s.worker ? '<span class="amber">처리 컴퓨터가 잠시 쉬는 중 — 올려 두면 켜지는 대로 처리해요</span>' : '<span class="good-txt">바로 처리해요</span>');
       drop.classList.toggle('disabled', !s.open || s.full || !left);
+      var ro = $('[data-report-opt]', view);
+      if (ro && ro.getAttribute('data-k') !== String(s.key || '')) {   // 키가 바뀔 때만 다시 그림 (고른 것 유지)
+        ro.setAttribute('data-k', String(s.key || ''));
+        ro.innerHTML = s.key ? modelPicker('내 키(' + esc(s.key) + ')로 교정 리포트까지 만들어요.')
+          : '<div class="key-note">🔑 <b>리포트 없이</b> 받아 적기 · 발음 분석 · 연습까지 만들어요. ' +
+            '교정 리포트도 받으려면 <a href="#/stats" data-goto-key>내 Claude API 키</a>를 넣어 주세요 (요금은 내 Anthropic 계정에).</div>';
+        bindModelPicker(ro);
+      }
     }
     loadStatus().then(drawQuota).catch(function () { /* 무시 */ });
 
@@ -572,7 +701,7 @@
     function refresh() {
       clearTimeout(poll);
       if (!view.isConnected || !/^#\/add/.test(location.hash)) return;
-      q(A.sb.from('jobs').select('id,lesson_id,date,kind,file_name,model,status,step,steps_done,speaker,error,log,result,created_at')
+      q(A.sb.from('jobs').select('id,lesson_id,date,kind,file_name,model,report,status,step,steps_done,speaker,error,log,result,created_at')
         .in('status', ['queued', 'running', 'need_speaker', 'done', 'error']).order('created_at', { ascending: false }).limit(8)).then(function (jobs) {
         if (!view.isConnected || !/^#\/add/.test(location.hash)) return;
         jobs.forEach(function (j) {
@@ -627,13 +756,15 @@
     }
     function jobCard(j) {
       var done = j.steps_done || [];
-      var steps = (STEPS[j.kind] || STEPS.audio).map(function (s) {
+      var steps = (STEPS[j.kind] || STEPS.audio).filter(function (s) { return s[0] !== 'report' || j.report; }).map(function (s) {
         var st = done.indexOf(s[0]) >= 0 ? 'done' : (j.step === s[0] ? (j.status === 'error' ? 'err' : j.status === 'running' || j.status === 'need_speaker' ? 'now' : '') : '');
         return '<li class="' + st + '">' + esc(s[1]) + '</li>';
       }).join('');
-      var h = '<section class="card job st-' + j.status + '"><div class="job-h"><b>' + (j.kind === 'text' ? '💬 ' : '🎧 ') + esc(SL.fmtDate(String(j.date).slice(0, 10))) + ' 수업</b>' +
+      var h = '<section class="card job st-' + j.status + '"><div class="job-h"><b>' + (j.kind === 'report' ? '📝 ' : j.kind === 'text' ? '💬 ' : '🎧 ') +
+        esc(SL.fmtDate(String(j.date).slice(0, 10))) + ' 수업' + (j.kind === 'report' ? ' 리포트' : '') + '</b>' +
         '<span class="job-st">' + (STATUS[j.status] || j.status) + '</span></div>' +
-        '<div class="muted sm">' + esc(j.file_name || '') + (MODEL_NAME[j.model] ? ' · 리포트 ' + esc(MODEL_NAME[j.model]) : '') + '</div>';
+        '<div class="muted sm">' + (j.kind === 'report' ? '' : esc(j.file_name || '') + ' · ') +
+          (j.report && MODEL_NAME[j.model] ? '리포트 ' + esc(MODEL_NAME[j.model]) + ' (내 키)' : '리포트 없이') + '</div>';
       if (j.status !== 'done') h += '<ol class="job-steps">' + steps + '</ol>';
       if (j.status === 'queued') {
         var s = A.status || {};
@@ -646,9 +777,13 @@
       }
       if (j.status === 'done') {
         var r = j.result || {};
-        h += '<p class="good-txt">✓ 수업을 추가했어요' + (r.me_ratio != null && j.kind === 'audio' ? ' · 내 발화 ' + Math.round(r.me_ratio * 100) + '%' : '') +
-          (r.corrections ? ' · 고칠 점 ' + r.corrections + '개' : '') + '</p>' +
-          '<a class="btn primary" href="#/lesson/' + esc(j.lesson_id) + '/report">리포트 보기 →</a> <a class="btn" href="#/lesson/' + esc(j.lesson_id) + '">스크립트</a>';
+        var hasRep = r.report !== false;   // 예전 작업(report 칸 없음)은 리포트 있음
+        h += '<p class="good-txt">✓ ' + (j.kind === 'report' ? '리포트를 썼어요' : '수업을 추가했어요') +
+          (r.me_ratio != null && j.kind === 'audio' ? ' · 내 발화 ' + Math.round(r.me_ratio * 100) + '%' : '') +
+          (hasRep && r.corrections ? ' · 고칠 점 ' + r.corrections + '개' : '') + '</p>' +
+          (r.report_error ? '<p class="amber sm">리포트는 못 썼어요: ' + esc(r.report_error) + '</p>' : '') +
+          (hasRep ? '<a class="btn primary" href="#/lesson/' + esc(j.lesson_id) + '/report">리포트 보기 →</a> ' : '') +
+          '<a class="btn' + (hasRep ? '' : ' primary') + '" href="#/lesson/' + esc(j.lesson_id) + '">스크립트' + (hasRep ? '' : ' 보기 →') + '</a>';
       }
       if (j.log && j.log.length && (j.status === 'running' || j.status === 'error')) {
         h += '<details class="job-log"><summary>진행 기록</summary><pre>' + esc(j.log.slice(-12).join('\n')) + '</pre></details>';
@@ -717,6 +852,7 @@
       }).join('') + '</select></label>' +
       '<div class="set-btns"><button class="btn primary sm" data-save-me>저장</button></div>' +
       '<p class="muted sm">목표 날짜를 넣으면 홈에 D-day가 보여요. 수업 설명 · 수준은 리포트를 쓸 때 AI에게 알려 줘요.</p>' +
+      keyBox(s) +
       '<div class="set-btns"><button class="btn" data-dl>⬇️ 내 데이터 내려받기</button><button class="btn" data-logout>로그아웃</button></div>' +
       '<button class="link-btn red" data-bye>회원 탈퇴</button>' +
     '</section>';
@@ -732,6 +868,7 @@
         SL.toast('저장했어요');
       }, function (e) { SL.toast(errText(e), 3000); }).then(function () { save.disabled = false; });
     };
+    bindKeyBox(root);
     var lo = $('[data-logout]', root);
     if (lo) lo.onclick = function () { A.logout(); };
     var dl = $('[data-dl]', root);
