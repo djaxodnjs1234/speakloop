@@ -4,8 +4,7 @@
 //
 // 로그인 열쇠(카카오 REST API 키 · Client Secret, Google 클라이언트 ID · 보안 비밀번호)는 커밋하지 않고 .env 에서 읽는다:
 //   set -a; source .env; set +a; supabase config diff   (그다음 supabase config push)
-// Google 은 .env 에 열쇠를 넣은 뒤 external 에 "google": { "enabled": true, "client_id": "env(…)", "secret": "env(…)" } 를 더한다
-// (notes/launch.md '2. Google 로그인'). enabled 는 env() 가 안 된다.
+// enabled 는 env() 가 안 되어 true/false 를 직접 적는다. 열쇠가 빈 채로 켜지 않는다.
 {
   "$schema": "https://supabase.com/schemas/config/v1.json",
   "project_id": "speakloop",
@@ -14,15 +13,21 @@
     "site_url": "https://djaxodnjs1234.github.io/speakloop/",
     // 미리 보기(uv run pipeline/serve.py → http://localhost:8000)에서 시험할 때 쓰는 주소도 허용
     "additional_redirect_urls": ["https://djaxodnjs1234.github.io/speakloop/", "http://localhost:8000/", "http://127.0.0.1:8000/"],
-    // 카카오 로그인만 쓴다 — 공개 키로 이메일 계정을 마구 만들지 못하게 이메일 가입을 끈다
+    // 카카오 · Google 로그인만 쓴다 — 공개 키로 이메일 계정을 마구 만들지 못하게 이메일 가입을 끈다
     "email": { "enabled": false },
-    // 카카오 로그인. 이메일은 선택 동의라 없어도 가입된다 (email_optional)
     "external": {
+      // 카카오. 이메일은 선택 동의라 없어도 가입된다 (email_optional)
       "kakao": {
         "enabled": true,
         "email_optional": true,
         "client_id": "env(SUPABASE_AUTH_EXTERNAL_KAKAO_CLIENT_ID)",
         "secret": "env(SUPABASE_AUTH_EXTERNAL_KAKAO_SECRET)"
+      },
+      // Google (Google 인증 플랫폼, 대상 '외부' · 웹 애플리케이션 클라이언트 — notes/launch.md '1. Google 로그인')
+      "google": {
+        "enabled": true,
+        "client_id": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)",
+        "secret": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
       }
     }
   }

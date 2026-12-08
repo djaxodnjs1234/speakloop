@@ -113,9 +113,11 @@
         // #/welcome 으로 들어왔으면 새로고침해도 다시 뜨지 않게 주소를 홈으로 바꿔 둔다
         if (/^#\/?welcome/.test(location.hash)) history.replaceState(null, '', '#/home');
       };
+      var askBox = $('[data-ask]', view);
       if (latest && latest.analyzed) SL.data.analysis(latest.id).then(function (an) {
-        if (an && an.ask_teacher && an.ask_teacher.length && view.isConnected)
-          $('[data-ask]', view).innerHTML = '<section class="card"><h3>🙋 다음 수업에서 선생님께</h3><ul class="plain ask">' + an.ask_teacher.slice(0, 4).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></section>';
+        // 그사이 다른 화면으로 넘어갔으면 칸이 없어졌다 (#view 는 그대로라 view.isConnected 로는 모름)
+        if (an && an.ask_teacher && an.ask_teacher.length && askBox && askBox.isConnected)
+          askBox.innerHTML = '<section class="card"><h3>🙋 다음 수업에서 선생님께</h3><ul class="plain ask">' + an.ask_teacher.slice(0, 4).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></section>';
       });
     });
   }

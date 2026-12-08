@@ -63,30 +63,31 @@ Supabase (서울) ── 카카오 · Google 로그인 · Postgres + RLS · 비�
 
 - [x] Supabase 프로젝트 `speakloop` (ref `szprsepdkieqcwhjopxe`, 서울) 만들고 연결 (`supabase link`)
 - [x] DB 구조 올림 (`supabase db push --remote`: `20261208000000_service.sql`, `20261208120000_report_model.sql` 리포트 모델 · 약관 2026-12-09, `20261208180000_own_key.sql` 사용자 키(Vault) · 리포트만 쓰기)
-- [x] 로그인 설정 올림 (`supabase/config.jsonc`: 사이트 주소 · 돌아올 주소 · 이메일 가입 끔 · **카카오 켬**)
+- [x] 로그인 설정 올림 (`supabase/config.jsonc`: 사이트 주소 · 돌아올 주소 · 이메일 가입 끔 · **카카오 · Google 켬**)
 - [x] 보안 점검 (`supabase db advisors`): 경고는 '로그인한 사용자가 부를 수 있는 SECURITY DEFINER 함수'뿐 — 화면용 API 라 의도한 것이고, 함수마다 `auth.uid()` 로 본인만 처리
 - [x] 공개 키로 표 · 워커 함수 · 저장소를 읽을 수 없는 것 확인
 - [x] 예시 수업 올림 (`service.py seed-sample 2026-11-20`)
-- [x] `.env`: Supabase 주소 · 비밀 키 · DB 비밀번호 · 카카오 REST API 키 · Client Secret (git 제외). Google 자리는 비어 있음. 운영자 Claude API 키는 **쓰지 않음**
+- [x] `.env`: Supabase 주소 · 비밀 키 · DB 비밀번호 · 카카오 REST API 키 · Client Secret · Google 클라이언트 ID · 보안 비밀번호 (git 제외). 운영자 Claude API 키는 **쓰지 않음**
 - [x] **카카오 로그인** (2026-12-08): 앱 키 · 돌아올 주소를 카카오가 받아들임, 운영자가 실제 카카오 계정으로 로그인 화면 확인
+- [x] **Google 로그인** (2026-12-09): Google 인증 플랫폼(대상 '외부', 웹 애플리케이션 클라이언트) → Supabase 에 켬. 공개 사이트에 버튼이 생기고 Google 로그인 화면까지 오류 없이 가는 것 확인
 - [x] 사이트: **로그인 열림**(`ACCOUNTS_OPEN: true`), 미리 보기 막대 · 사용법(`#/guide`) · 로그인 화면(`#/login`) · 예시 리포트 끝 '내 수업으로 해 보기' · 리포트 모델 고르기
 - [x] **새 수업 받기 열림** (2026-12-09, `service.py open`) — 리포트는 사용자 키로, 키가 없으면 리포트 없이
 - [x] **실제 Supabase 로 처음부터 끝까지** (`tests/live/e2e.py`, 카카오 대신 익명 로그인을 잠깐 켬 · Claude API 는 가짜): 가입 → 동의 → 예시 수업 → 내 키 넣기(Vault) → 대화 파일 · 녹음 올리기 → 워커(사용자 키로 부르는지) → 나/상대 확인 → 완료 수업 → 키 지우고 올림(리포트 없이) → '리포트 쓰기' → 진도 저장 → 탈퇴 → 표 · 저장소 · Vault 에 남은 것 없음. 모두 통과
 - [x] 메뉴 막대 앱에 '☁️ 계정 서비스' 상태 줄. 워커는 Supabase 설정만 있으면 돌아요
 
-## 남은 것 — 운영자가 직접 (본인 계정 · 결제가 필요해서)
+## 운영자가 직접 하는 것 (본인 계정이 필요해서)
 
-### 1. Google 로그인 (console.cloud.google.com) — 대상 '외부'
+### Google 로그인 설정 (2026-12-09 해 둠 — 다시 만들 때 참고) — 대상 '외부'
 1. 새 프로젝트 `SpeakLoop` 만들기.
 2. **Google 인증 플랫폼(Google Auth Platform) → 시작하기**: 앱 이름 `SpeakLoop`, 사용자 지원 이메일, 대상 **외부**, 연락처 이메일.
-3. **브랜딩**: 앱 홈페이지 `https://djaxodnjs1234.github.io/speakloop/`, 개인정보처리방침 `https://djaxodnjs1234.github.io/speakloop/#/privacy`, 서비스 약관 `https://djaxodnjs1234.github.io/speakloop/#/terms`, 승인된 도메인 `djaxodnjs1234.github.io` · `supabase.co`. (로고를 올리면 Google 검토가 필요해져서 올리지 않아요)
+3. **브랜딩**: 앱 홈페이지 `https://djaxodnjs1234.github.io/speakloop/`, 개인정보처리방침 `https://djaxodnjs1234.github.io/speakloop/#/privacy`, 서비스 약관 `https://djaxodnjs1234.github.io/speakloop/#/terms`, 승인된 도메인 `djaxodnjs1234.github.io` · `szprsepdkieqcwhjopxe.supabase.co` (github.io · supabase.co 는 공용 접미사라 그 자체는 안 받아요), 개발자 연락처 `maesil.app@gmail.com`. (로고를 올리면 Google 검토가 필요해져서 올리지 않아요)
 4. **클라이언트 → 클라이언트 만들기**: 유형 **웹 애플리케이션**
    - 승인된 JavaScript 원본: `https://djaxodnjs1234.github.io`, `http://localhost:8000`
    - 승인된 리디렉션 URI: `https://szprsepdkieqcwhjopxe.supabase.co/auth/v1/callback`
    - 만들면 나오는 **클라이언트 ID · 클라이언트 보안 비밀번호**를 복사 (보안 비밀번호는 이때만 보여요).
 5. **대상(Audience) → 앱 게시**(프로덕션으로). '테스트' 상태면 등록한 테스트 사용자만 로그인돼요. 이름 · 이메일 · 프로필 사진만 받으므로 Google 검토는 필요 없어요.
 6. 루트의 `.env`: `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID=` · `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET=` 에 붙여 넣기.
-7. Claude Code 에게 "구글 켜줘": `supabase/config.jsonc` 의 `auth.external` 에 아래를 더하고 `set -a; source .env; set +a; supabase config diff` → `supabase config push`. 사이트는 다시 배포하지 않아도 Google 버튼이 생겨요.
+7. Supabase 에 켜기: `supabase/config.jsonc` 의 `auth.external` 에 아래를 더하고 `set -a; source .env; set +a; supabase config diff` → `supabase config push`. 사이트는 다시 배포하지 않아도 Google 버튼이 생겨요.
    ```jsonc
    "google": { "enabled": true, "client_id": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)", "secret": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)" }
    ```
