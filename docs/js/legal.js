@@ -2,7 +2,7 @@
    legal.js — 개인정보 처리방침(#/privacy) · 이용약관(#/terms)
    내용을 바꾸면: 시행일(EFFECTIVE)과 supabase 의 service_config.terms_version 을 같이 올린다
    (버전이 바뀌면 로그인한 사람에게 다시 동의를 받는다 — account.js needAgree).
-   운영자 이름 · 연락처는 core.js CONFIG.OPERATOR · CONFIG.CONTACT.
+   운영자 이름 · 연락처는 core.js CONFIG.OPERATOR · CONFIG.CONTACT · CONFIG.KAKAO_CHANNEL.
    ========================================================= */
 (function (SL) {
   'use strict';
@@ -11,7 +11,11 @@
   var L = SL.Legal = { EFFECTIVE: EFFECTIVE };
 
   function who() { return C.OPERATOR ? esc(C.OPERATOR) : 'SpeakLoop 운영자'; }
-  function contact() { return C.CONTACT ? esc(C.CONTACT) : '(연락처 준비 중)'; }
+  function contact() {
+    var ch = C.KAKAO_CHANNEL ? '카카오톡 채널 <a href="' + esc(C.KAKAO_CHANNEL) + '" target="_blank" rel="noopener">매실</a>' : '';
+    var parts = [C.CONTACT ? '이메일 ' + esc(C.CONTACT) : '', ch].filter(Boolean);
+    return parts.length ? parts.join(' · ') : '(연락처 준비 중)';
+  }
   function table(rows) {
     return '<table class="lg-t"><tbody>' + rows.map(function (r) { return '<tr><th>' + r[0] + '</th><td>' + r[1] + '</td></tr>'; }).join('') + '</tbody></table>';
   }

@@ -321,7 +321,8 @@
           '<a class="more left" href="#/about">🛠 어떻게 만드나요 (사용한 모델)</a>' +
           (SL.local ? '' : '<a class="more left" href="#/privacy">🔒 개인정보 처리방침</a><a class="more left" href="#/terms">📄 이용약관</a>') +
           '<p class="muted sm">SpeakLoop v' + SL.CONFIG.APP_VERSION + ' · 원어민 녹음: Wikimedia Commons(Wiktionary, Lingua Libre, CC BY-SA)' +
-            (SL.CONFIG.CONTACT && !SL.local ? ' · 문의: ' + esc(SL.CONFIG.CONTACT) : '') + '</p>' +
+            (SL.CONFIG.CONTACT && !SL.local ? ' · 문의: ' + esc(SL.CONFIG.CONTACT) : '') +
+            (SL.CONFIG.KAKAO_CHANNEL && !SL.local ? ' · <a href="' + esc(SL.CONFIG.KAKAO_CHANNEL) + '" target="_blank" rel="noopener">카카오톡 채널</a>' : '') + '</p>' +
         '</section>';
       SL.AccountUI.bindAccountCard(view);
       if (SL.AccountUI.focusKey) SL.AccountUI.focusKey(view);
@@ -397,6 +398,9 @@
           '<a href="#/privacy">개인정보 처리방침</a></dd>' +
         '<dt>선생님 목소리가 들어가도 되나요?</dt><dd>선생님께 이 서비스로 분석한다는 걸 알리고 올려 주세요. 수업 화면에서 언제든 지울 수 있어요.</dd>' +
         '<dt>리포트 AI는 뭘 골라야 하나요?</dt><dd>처음이면 <b>균형</b>을 추천해요. 더 자세한 리포트가 필요하면 <b>꼼꼼하게</b>를 골라요. <a href="#/about">어떻게 만드나요 →</a></dd>' +
+        (SL.CONFIG.KAKAO_CHANNEL || SL.CONFIG.CONTACT ? '<dt>궁금한 게 있거나 잘 안 되면?</dt><dd>' +
+          (SL.CONFIG.KAKAO_CHANNEL ? '<a href="' + esc(SL.CONFIG.KAKAO_CHANNEL) + '" target="_blank" rel="noopener">카카오톡 채널 \'매실\'</a>로 물어보세요. ' : '') +
+          (SL.CONFIG.CONTACT ? '이메일(' + esc(SL.CONFIG.CONTACT) + ')로 보내도 돼요.' : '') + '</dd>' : '') +
       '</dl></section>';
     if (!acct) SL.Account.providers();
   }
