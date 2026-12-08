@@ -48,6 +48,7 @@
         '<p class="muted sm">둘러봤다면 로그인하고 내 계정으로 시작하세요. 내 녹음으로 수업을 만들 수 있고, 예시 수업 1개를 넣어 드려요.</p>' +
         SL.AccountUI.loginButtons('big') + '</div>') +
       '<p class="muted sm">마이크 권한을 물으면 허용해 주세요. <a href="#/about">어떻게 만드나요 →</a></p>' +
+      (SL.local ? '' : '<p class="muted sm"><a href="#/privacy">개인정보 처리방침</a> · <a href="#/terms">이용약관</a></p>') +
       '<button class="btn" data-welcome-close>닫기</button>' +
     '</section>';
   }

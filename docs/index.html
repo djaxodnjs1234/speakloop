@@ -21,6 +21,7 @@
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
+  <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
   <div id="app">
@@ -32,7 +33,19 @@
       <a class="tab" data-tab="sounds" href="#/sounds"><span class="tab-ico" aria-hidden="true">👄</span><span>발음</span></a>
       <a class="tab" data-tab="stats" href="#/stats"><span class="tab-ico" aria-hidden="true">📈</span><span>기록</span></a>
     </nav>
-    <main id="view" class="view"></main>
+    <main id="view" class="view">
+      <!-- 스크립트 없이 읽는 곳(검색 · Google 앱 인증 검토)용 소개. 화면이 그려지면 바뀌고, 스크립트가 돌면 처음부터 숨김 -->
+      <section class="card intro-static">
+        <h1>SpeakLoop</h1>
+        <p>영어 수업 녹음이나 대화 파일을 올리면 <b>받아 적기 · 발음 분석 · 교정 리포트 · 연습</b>을 만들어 주는 영어 말하기 연습 서비스예요.</p>
+        <ul>
+          <li>로그인 전에는 예시 수업으로 둘러보고 사용법을 볼 수 있어요.</li>
+          <li>카카오 · Google 계정으로 로그인하면 내 계정에서 내 녹음(mp3 · m4a …)이나 대화 파일(txt · vtt · srt)로 수업을 만들어요.</li>
+          <li>로그인으로 받는 것은 계정을 구분하는 데 쓰는 계정 번호 · 이름(닉네임) · 이메일 · 프로필 사진뿐이에요 (카카오는 동의한 항목만). 자세한 것은 개인정보 처리방침에 있어요.</li>
+        </ul>
+        <p><a href="#/guide">사용법</a> · <a href="#/privacy">개인정보 처리방침</a> · <a href="#/terms">이용약관</a> · 문의 maesil.app@gmail.com</p>
+      </section>
+    </main>
   </div>
 
   <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>

@@ -79,6 +79,8 @@ body.in-lesson .view { padding-bottom: calc(var(--tab-h) + var(--bar-h) + 24px +
 .more { display: block; text-align: right; font-size: .88rem; font-weight: 600; margin-top: 8px; }
 .more.left { text-align: left; }
 /* 처음 안내 카드 (#/welcome) */
+.js .intro-static { display: none; }
+.intro-static h1 { margin: 0 0 .3rem; }
 .welcome { border: 2px solid var(--brand-soft); }
 .welcome h2 { margin-bottom: .2rem; }
 .wl-steps { list-style: none; counter-reset: wl; margin: 10px 0 6px; padding: 0; display: grid; gap: 8px; }
