@@ -25,7 +25,12 @@
 
   P.open = function (root, id, opts) {
     opts = opts || {};
-    if (cur && cur.id === id && cur.jump && root.contains(cur.box)) { if (opts.line != null) cur.jump(opts.line); return; }
+    if (cur && cur.id === id && cur.jump && root.contains(cur.box)) {
+      // 같은 수업 안에서 이동: 리포트 · 발음 탭이나 줄로만 옮긴다
+      var tb = opts.pane ? $('.seg[data-pane="' + opts.pane + '"]', root) : null;
+      if (tb) tb.click(); else if (opts.line != null) cur.jump(opts.line);
+      return;
+    }
     P.destroy();
     root.innerHTML = '<div class="center pad"><div class="spinner"></div></div>';
     Promise.all([SL.data.transcript(id), SL.data.pron(id), SL.data.analysis(id), SL.data.deck()]).then(function (r) {
@@ -38,7 +43,9 @@
     var flagAt = {}; // "줄:단어" → 가장 강한 flag
     flags.forEach(function (f) { var k = f.l + ':' + f.wi, o = flagAt[k]; if (!o || (o.c !== 'high' && f.c === 'high')) flagAt[k] = f; });
     var st = tr.stats || {};
-    var audio = new Audio(); audio.preload = 'metadata'; audio.setAttribute('playsinline', ''); audio.src = tr.audio;
+    var noAudio = !tr.audio;   // 대화 파일(글)로 만든 수업 · 음성을 못 불러옴 → 재생 없이 글 · 리포트 · 따라 말하기만
+    var who = function (sp) { return sp === 'me' ? '나' : tr.kind === 'text' ? '상대' : '선생님'; };
+    var audio = new Audio(); audio.preload = 'metadata'; audio.setAttribute('playsinline', ''); if (!noAudio) audio.src = tr.audio;
     var S = cur = { alive: true, audio: audio, raf: 0, lineIdx: -1, wordEl: null, loop: false, autopause: false, blind: false, filter: 'all', speed: 0, userScroll: 0, pauseAt: null, onKey: null };
 
     root.innerHTML =
@@ -52,12 +59,14 @@
         '<button class="seg" data-pane="pron">발음 ' + (flags.length ? '<span class="cnt">' + flags.filter(function (f) { return f.c === 'high'; }).length + '</span>' : '') + '</button>' +
       '</div>' +
       '<div class="pane" data-p="script">' +
-        ((tr.warn || []).indexOf('me_quiet') >= 0 ? '<div class="warn-box">🎧 이 수업은 내 마이크 소리가 거의 녹음되지 않았어요. 내 말 스크립트·발음 분석은 빠지거나 틀릴 수 있으니 <b>듣기 연습용</b>으로 쓰세요.</div>' :
+        (tr.kind === 'text' ? '<div class="warn-box">💬 대화 파일(글)로 만든 수업이에요. 음성이 없어서 재생 · 발음 분석은 없고, 리포트와 따라 말하기 연습을 할 수 있어요. 말풍선을 누르면 그 문장을 따라 말해 봐요.</div>' :
+         noAudio ? '<div class="warn-box">🔇 수업 음성을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.</div>' :
+         (tr.warn || []).indexOf('me_quiet') >= 0 ? '<div class="warn-box">🎧 이 수업은 내 마이크 소리가 거의 녹음되지 않았어요. 내 말 스크립트·발음 분석은 빠지거나 틀릴 수 있으니 <b>듣기 연습용</b>으로 쓰세요.</div>' :
          (tr.warn || []).indexOf('me_soft') >= 0 ? '<div class="warn-box">🎙 이 수업은 내 목소리가 작게 녹음돼서 내 말 스크립트 일부가 엉뚱하게 받아 적혔을 수 있어요. 발음 표시도 참고만 하세요.</div>' : '') +
         '<div class="lines" data-lines></div></div>' +
       '<div class="pane" data-p="report" hidden></div>' +
       '<div class="pane" data-p="pron" hidden></div>' +
-      '<div class="player-bar" data-bar>' +
+      '<div class="player-bar" data-bar' + (noAudio ? ' hidden' : '') + '>' +
         '<div class="pb-seek"><span data-t>0:00</span><input type="range" min="0" max="' + Math.ceil(tr.duration) + '" step="0.1" value="0" data-seek aria-label="재생 위치"><span>' + SL.fmtTime(tr.duration) + '</span></div>' +
         '<div class="pb-ctl">' +
           '<button class="pb-b" data-prev aria-label="이전 문장">⏮</button>' +
@@ -79,9 +88,9 @@
         return '<span class="w' + (f ? ' fl-' + f.c : '') + '" data-k="' + k + '">' + esc(w[0]) + '</span>';
       }).join(' ');
       return '<div class="ln ' + ln.sp + '" data-i="' + ln.i + '">' +
-        '<div class="ln-meta"><span class="who">' + (ln.sp === 'me' ? '나' : '선생님') + '</span><span class="ts">' + SL.fmtTime(ln.s) + '</span></div>' +
+        '<div class="ln-meta"><span class="who">' + who(ln.sp) + '</span>' + (noAudio ? '' : '<span class="ts">' + SL.fmtTime(ln.s) + '</span>') + '</div>' +
         '<div class="bubble">' + words + '</div>' +
-        '<div class="ln-acts"><button data-act="dict" title="받아쓰기">✍️</button><button data-act="shadow" title="따라 말하기">🎙</button></div>' +
+        '<div class="ln-acts">' + (noAudio ? '' : '<button data-act="dict" title="받아쓰기">✍️</button>') + '<button data-act="shadow" title="따라 말하기">🎙</button></div>' +
       '</div>';
     }).join('') + '<div class="lines-end muted sm center">— 수업 끝 —</div>';
 
@@ -192,6 +201,7 @@
       var i = +lnEl.getAttribute('data-i'), ln = lines[i];
       var act = e.target.closest('[data-act]');
       if (act) { e.stopPropagation(); return act.getAttribute('data-act') === 'dict' ? dictation(tr, ln) : shadowLine(tr, ln); }
+      if (noAudio) return shadowLine(tr, ln);
       var w = e.target.closest('.w');
       if (w && (w.classList.contains('fl-high') || w.classList.contains('fl-mid'))) {
         audio.pause();
@@ -211,7 +221,7 @@
       $$('.seg', root)[0].click();
       setActive(i, false);
       var el = lineEls[i]; if (el) el.scrollIntoView({ block: 'center' });
-      seek(Math.max(0, lines[i].s - 0.12), false);
+      if (!noAudio) seek(Math.max(0, lines[i].s - 0.12), false);
     };
 
     S.onKey = function (e) {
@@ -229,13 +239,14 @@
         $$('.seg', root).forEach(function (x) { x.classList.toggle('is-on', x === b); });
         var p = b.getAttribute('data-pane');
         $$('.pane', root).forEach(function (x) { x.hidden = x.getAttribute('data-p') !== p; });
-        $('[data-bar]', root).hidden = p !== 'script';
+        $('[data-bar]', root).hidden = noAudio || p !== 'script';
         if (p !== 'script') audio.pause();
         window.scrollTo(0, 0);
       };
     });
     renderReport($('[data-p="report"]', root), tr, an, st, deck);
     renderPron($('[data-p="pron"]', root), tr, pr, deck);
+    if (SL.AccountUI) SL.AccountUI.lessonTools($('[data-p="report"]', root), tr);
     if (opts.pane) { var tb = $('.seg[data-pane="' + opts.pane + '"]', root); if (tb) tb.click(); }
     if (opts.line != null) setTimeout(function () { S.jump(+opts.line); }, 50);
   }
@@ -281,21 +292,33 @@
 
   /* ---------- 따라 말하기 (한 문장) ---------- */
   function shadowLine(tr, ln) {
+    var noAudio = !tr.audio;   // 대화 파일: 들을 소리 없이 글만 보고 말하기
     SL.openSheet(
       '<h3>🎙 따라 말하기</h3><div class="shadow-text">' + esc(ln.text) + '</div>' +
-      '<div class="clip-row"><button class="play-btn primary" data-p1>▶</button><button class="play-btn slow" data-p2>0.75×</button>' +
-      '<span class="muted sm">' + (ln.sp === 'me' ? '수업 속 내 말' : '선생님') + '</span></div><div data-recorder></div>',
+      (noAudio ? '<p class="muted sm">글을 보고 소리 내어 말해 보세요. 녹음해서 내 발음을 들어 볼 수 있어요.</p>'
+        : '<div class="clip-row"><button class="play-btn primary" data-p1>▶</button><button class="play-btn slow" data-p2>0.75×</button>' +
+          '<span class="muted sm">' + (ln.sp === 'me' ? '수업 속 내 말' : '선생님') + '</span></div>') + '<div data-recorder></div>',
       function (sh) {
         var play = function (r) { return SL.Clip.play(tr.id, ln.s, ln.e, { pad: 0.1, rate: r }); };
-        $('[data-p1]', sh).onclick = function () { play(1); };
-        $('[data-p2]', sh).onclick = function () { play(0.75); };
-        SL.UI.recorder($('[data-recorder]', sh), { itemId: 'line:' + tr.id + ':' + ln.i, expected: ln.text, maxSec: Math.min(20, (ln.e - ln.s) * 1.7 + 2), ref: function () { return play(1); } });
+        if (!noAudio) {
+          $('[data-p1]', sh).onclick = function () { play(1); };
+          $('[data-p2]', sh).onclick = function () { play(0.75); };
+        }
+        var dur = noAudio ? ln.w.length * 0.45 + 1 : ln.e - ln.s;
+        SL.UI.recorder($('[data-recorder]', sh), { itemId: 'line:' + tr.id + ':' + ln.i, expected: ln.text, maxSec: Math.min(20, dur * 1.7 + 2), ref: noAudio ? null : function () { return play(1); } });
       });
   }
 
   /* ---------- 리포트 ---------- */
-  function statTiles(st) {
+  function statTiles(st, tr) {
     var me = st.me || {}, t = st.t || {};
+    if (tr && tr.kind === 'text') {
+      return '<div class="tiles">' +
+        '<div class="tile"><b>' + Math.round((st.me_ratio || 0) * 100) + '%</b><span>내가 말한 비율 (단어)</span></div>' +
+        '<div class="tile"><b>' + (me.words || 0) + '</b><span>내가 쓴 단어<br><small>상대 ' + (t.words || 0) + '</small></span></div>' +
+        '<div class="tile"><b>' + (me.lines || 0) + '</b><span>내 말 수<br><small>상대 ' + (t.lines || 0) + '</small></span></div>' +
+      '</div>';
+    }
     return '<div class="tiles">' +
       '<div class="tile"><b>' + Math.round((st.me_ratio || 0) * 100) + '%</b><span>내가 말한 비율</span></div>' +
       '<div class="tile"><b>' + (me.wpm || 0) + '</b><span>내 말 속도 (WPM)<br><small>선생님 ' + (t.wpm || 0) + '</small></span></div>' +
@@ -305,10 +328,11 @@
   }
   function lineLink(tr, i, label) { return i == null ? '' : '<a class="t-link" href="#/lesson/' + tr.id + '/' + i + '">' + (label || SL.fmtTime(tr.lines[i] ? tr.lines[i].s : 0)) + '</a>'; }
   function renderReport(el, tr, an, st, deck) {
-    var h = statTiles(st);
+    var h = statTiles(st, tr);
     if (!an) {
       el.innerHTML = h + '<div class="empty-card"><p>아직 이 수업의 교정 리포트가 없어요.</p><p class="muted sm">' +
-        (SL.mode === 'personal' ? '<a href="#/add">수업 추가</a> 화면에서 이 수업의 ‘다시 시도’를 누르거나 녹음을 다시 올리면 리포트를 써요.'
+        (SL.mode === 'account' ? '<a href="#/add">수업 추가</a> 화면에서 이 수업의 ‘다시 시도’를 누르면 리포트를 다시 써요.' :
+         SL.mode === 'personal' ? '<a href="#/add">수업 추가</a> 화면에서 이 수업의 ‘다시 시도’를 누르거나 녹음을 다시 올리면 리포트를 써요.'
           : 'Mac의 스튜디오나 Claude Code의 <code>/analyze-lesson ' + esc(tr.id) + '</code> 로 리포트를 쓰면 선생님이 고쳐 준 것, 어색한 표현, 발음 문제, 유용한 표현이 정리돼요.') + '</p></div>';
       return;
     }
@@ -330,7 +354,7 @@
     }
     if (an.expressions && an.expressions.length) {
       h += '<h3>💡 선생님이 쓴 유용한 표현</h3><ul class="plain expr">' + an.expressions.map(function (x) {
-        return '<li><button class="play-btn sm" data-expr-l="' + (x.l == null ? '' : x.l) + '">▶</button><b>' + esc(x.en) + '</b><span class="muted"> ' + esc(x.ko || '') + '</span></li>';
+        return '<li>' + (tr.audio && x.l != null ? '<button class="play-btn sm" data-expr-l="' + x.l + '">▶</button>' : '') + '<b>' + esc(x.en) + '</b><span class="muted"> ' + esc(x.ko || '') + '</span></li>';
       }).join('') + '</ul>';
     }
     if (an.strengths && an.strengths.length) h += '<h3>👍 잘한 점</h3><ul class="plain">' + an.strengths.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>';
@@ -351,7 +375,10 @@
 
   /* ---------- 발음 탭 ---------- */
   function renderPron(el, tr, pr, deck) {
-    if (!pr || !pr.flags) { el.innerHTML = '<div class="empty-card"><p>발음 분석이 없어요.</p></div>'; return; }
+    if (!pr || !pr.flags) {
+      el.innerHTML = '<div class="empty-card"><p>발음 분석이 없어요.</p>' + (tr.kind === 'text' ? '<p class="muted sm">대화 파일(글)로 만든 수업이라 소리가 없어요. 수업 녹음을 올리면 내 발음에서 한국어식으로 들린 소리를 찾아 드려요.</p>' : '') + '</div>';
+      return;
+    }
     var pats = Object.keys(pr.patterns).map(function (k) { return [k, pr.patterns[k]]; })
       .filter(function (x) { return x[1].high + x[1].mid > 0; })
       .sort(function (a, b) { return b[1].rate - a[1].rate; });

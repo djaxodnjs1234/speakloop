@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import time
@@ -11,13 +12,23 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 MODELS = ROOT / "models"
 
-# 주인 모드 / 개인 모드
+# 주인 모드 / 개인 모드 / 서비스 작업
 #  · 주인(사이트 주인의 Mac, 루트에 .owner 파일): 수업을 docs/ 에 쌓고 GitHub 에 올린다 (공개 사이트).
 #  · 개인(다른 사람이 install.sh 로 설치): 모든 데이터를 mydata/ 에만 둔다. 올리지 않는다.
 #    기본값이 개인이라, 누가 저장소를 그냥 받아 켜도 주인의 데이터·GitHub 를 건드리지 않는다.
-OWNER = (ROOT / ".owner").exists()
-MODE = "owner" if OWNER else "personal"
-if OWNER:
+#  · 서비스 작업(SPEAKLOOP_HOME): 카카오 계정 사용자가 올린 수업 하나를 처리할 때 service.py 가
+#    작업마다 빈 폴더를 정해 준다. 목소리 프로필·결과가 다른 사람 · 주인 데이터와 섞이지 않는다.
+_HOME = os.environ.get("SPEAKLOOP_HOME")
+OWNER = (ROOT / ".owner").exists() and not _HOME
+MODE = "service" if _HOME else "owner" if OWNER else "personal"
+if _HOME:
+    USER = Path(_HOME)
+    DATA = USER / "data"
+    MEDIA = USER / "media"
+    WORK = USER / "work"
+    RECS = USER / "recordings"
+    PROFILE = USER / "profile"
+elif OWNER:
     USER = ROOT
     DATA = DOCS / "data"
     MEDIA = DOCS / "media"

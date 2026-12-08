@@ -1,6 +1,8 @@
 # SpeakLoop — Claude Code 작업 메모
 
-개인 영어 학습 플랫폼. 사용자는 한국인 성인 학습자이고, 필리핀 선생님과 20분 화상 수업을 녹음한다. 2027-01-04 시작하는 캐나다 UVic 어학연수를 준비 중이다. 답변과 UI 문구는 한국어로 쓴다.
+영어 수업 녹음 · 대화 파일을 올리면 받아 적기 · 발음 분석 · 교정 리포트 · 연습을 만들어 주는 서비스 (카카오 로그인). 사용자는 한국인 성인 학습자.
+주인(이 Mac)은 원어민 선생님과 20분 화상 수업을 녹음하고, 2027-01-04 시작하는 캐나다 어학연수를 준비 중이다 — 주인의 수업(`docs/data`)이 공개 사이트의 예시다.
+UI 문구에 특정 나라 선생님 · 주인의 개인 정보를 넣지 않는다. 답변과 UI 문구는 한국어로 쓴다.
 
 ## 구조
 - `pipeline/`: Mac 처리(Python 3.12, `uv run`). `process.py`가 전체 처리를 맡는다.
@@ -8,7 +10,8 @@
   - 중간 결과는 `work/<날짜>/`에 캐시한다: whisper.json, diar.json, meta.json(나=화자 번호), speakers.npz
   - `--force`를 주면 다시 만든다.
 - `docs/`: GitHub Pages로 나가는 정적 웹앱. 빌드·프레임워크가 없고 전역 `window.SL`을 쓴다.
-  - 스크립트 순서: patterns.js → core → voice → recorder → practice → player → studio → backup → remote → app
+  - 스크립트 순서: patterns.js → core → voice → recorder → practice → player → studio → backup → remote → legal → account → app
+  - 첫 화면은 `SL.Account.ready`(내 PC 확인 → 카카오 세션 확인) 뒤에 그린다.
   - 기록 탭 내보내기/가져오기(`js/backup.js`): zip 하나에 진도 + 내 녹음(IndexedDB). 개인 모드 스튜디오에서만 수업(`lessons/<id>/*.json`, `media/<id>.m4a`)과 설정까지 담고, 가져올 때 수업은 `/api/restore` → `pipeline/backup.py`가 풀어 `index.rebuild()`. 예전 진도 `.json`도 가져올 수 있다.
 - **내 PC 모드(스튜디오)**: `pipeline/studio.py`가 127.0.0.1:8765에서 `docs/`와 `/api/*`를 함께 연다.
   - 프런트는 호스트가 localhost/127.0.0.1일 때만 `api/ping`으로 확인해 `SL.local=true`로 켠다(`SL.localReady`).
@@ -24,7 +27,17 @@
 - **주인 모드 / 개인 모드** (`pipeline/common.py`의 `OWNER`·`MODE`): 루트에 `.owner`(git 제외)가 있으면 주인 — 이 Mac. `docs/data`·`docs/media`에 쓰고 스튜디오가 GitHub에 올린다.
   - 없으면 개인 모드: 다른 사람이 `install.sh`로 설치한 경우. 모든 데이터를 `mydata/`(git 제외)에 쓰고, 스튜디오가 `data/lessons*`·`media/` 요청을 거기서 준다. 올리기 단계 없음.
   - 경로는 `common.py`의 `DATA`·`LESSONS`·`MEDIA`·`WORK`·`RECS`·`PROFILE`·`SETTINGS`만 쓴다. `docs/data`를 코드에 직접 적지 않는다.
+  - 환경 변수 `SPEAKLOOP_HOME`이 있으면 `MODE='service'`: 모든 경로가 그 폴더 안 (서비스 워커가 작업마다 따로 씀).
   - 프런트는 `SL.mode`('public'|'owner'|'personal')와 `SL.studio.settings`(D-day·수업 설명·리포트 AI)를 쓴다.
+- **서비스 (카카오 계정)** — 정한 것 · 출시 순서 · 운영은 `notes/launch.md`.
+  - Supabase(서울, ref `szprsepdkieqcwhjopxe`): `supabase/migrations/*.sql`(표 · RLS · RPC · 저장소 규칙), `supabase/config.jsonc`(로그인 설정, 꼭 필요한 것만 — 올리기 전에 `supabase config diff`). 카카오 키는 대시보드에서.
+  - 화면: `docs/js/account.js`(`SL.Account` 로그인 · 세션 · 계정 데이터로 `SL.data` 바꿔 끼우기 · 진도 저장, `SL.AccountUI` 동의 #/start · 올리기 #/add · 내 계정 카드 · 수업 지우기), `docs/js/legal.js`(#/privacy · #/terms).
+    - `SL.mode='account'`. 화면은 표를 읽기만 하고 쓰기는 모두 RPC. 수업 음성은 `SL.data.media(lid)`(약속)로 받는다 — `'media/'+lid`를 직접 적지 않는다.
+    - 설정: `docs/js/core.js`의 `SUPABASE_URL` · `SUPABASE_KEY`(공개 키) · `ACCOUNTS_OPEN`(로그인 열기) · `OPERATOR` · `CONTACT`. secret key 는 절대 화면에 넣지 않는다.
+  - 워커: `pipeline/service.py` — 스튜디오가 켜질 때 `.env`(git 제외)에 설정이 있으면 같이 돈다. 작업마다 `work/svc/<작업>`을 `SPEAKLOOP_HOME`으로. 목소리 프로필은 저장하지 않고 수업마다 나/상대를 묻는다. 대화 파일은 `textlesson.py`.
+  - 리포트는 `report.py --engine api`(Claude API, `API` 설정: `claude-opus-5-5`, effort medium, JSON 스키마). 'api'는 스튜디오에서 고르는 엔진(`ENGINES`)이 아니다.
+  - 약관을 바꾸면 `legal.js`의 `EFFECTIVE`와 `service_config.terms_version`을 같이 올린다(다시 동의 받음).
+  - 시험: `tests/README.md` (sql · worker · ui). 돈이 드는 호출을 하지 않는다. DB 구조를 바꾸면 `tests/sql`을 돌린다.
 - **리포트 AI** (`pipeline/report.py`): 고른 엔진(`claude -p` / `codex exec`)에 `report_prompt.md` 규칙 + `dump.render()`를 stdin으로 주고 JSON을 받아 `validate.check()` → 틀리면 2번 다시 묻는다. 빈 임시 폴더에서 실행.
   - 엔진을 더하거나 바꾸면 `settings.ENGINE_IDS`, 사이트의 `about()`·`install()`(#/about, #/install), 시작하기 화면 문구, README 표를 함께 고친다.
 - 발음 패턴 id는 두 곳에 있고 서로 같아야 한다.
@@ -36,8 +49,9 @@
 - 발음 판정 기준값을 바꾸면 `uv run pipeline/calibrate.py`로 원어민 오탐률을 확인한다. 목표는 후보 ≲2%, 확정 ≈0%.
 - 웹 파일을 바꾸고 배포할 때는 `docs/sw.js`의 `VERSION`을 올린다.
 - 원어민 음성은 사람 녹음만 쓰고 TTS는 쓰지 않는다(사용자 선호, sticktalk와 같음).
-- 사용하는 모델을 바꾸면 사이트의 '사용한 모델' 페이지(`docs/app.js`의 `about()`, `#/about`), README 표, `pipeline/report.py`의 `ENGINES`(모델 id·이름)를 함께 고친다.
+- 사용하는 모델을 바꾸면 사이트의 '어떻게 만드나요' 페이지(`docs/app.js`의 `about()`, `#/about`), README 표, `pipeline/report.py`의 `ENGINES`·`API`(모델 id·이름·요금)를 함께 고친다. 서비스 모델이면 `notes/launch.md` 비용도.
 - `install.sh`나 설치 요구사항을 바꾸면 사이트의 `#/install`(`docs/app.js`의 `install()`)과 README '다른 사람이 자기 Mac에서 쓰기'도 맞춘다.
+- `.env`(Supabase 비밀 키 · DB 비밀번호 · Claude API 키)를 커밋하거나 출력하지 않는다.
 - `.owner`를 지우거나 커밋하지 않는다. 지우면 이 Mac이 개인 모드가 되어 수업이 `mydata/`로 간다.
 - 원본 녹음(`recordings/`), `work/`, `models/`, `pipeline/profile/`, `mydata/`, `.owner`는 커밋하지 않는다.
 - 미리 보기는 `uv run pipeline/serve.py`로 한다(Range 지원). `python -m http.server`로는 음성 구간 재생이 깨진다.

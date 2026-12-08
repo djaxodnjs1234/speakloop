@@ -432,3 +432,42 @@ h3 .chk { margin-left: 4px; }
 .mic-guide h4 { margin: 14px 0 4px; font-size: .92rem; }
 .mic-steps { margin: 6px 0; padding-left: 22px; line-height: 1.6; }
 .mic-steps li + li { margin-top: 4px; }
+
+/* ---------- 카카오 계정 (account.js) ---------- */
+.btn.kakao { background: #fee500; border-color: #fee500; color: rgba(0,0,0,.85); }
+.btn.kakao:active { background: #f5dc00; }
+.btn.kakao.big { width: 100%; }
+.kakao-ico { width: 18px; height: 18px; fill: currentColor; flex: none; }
+.kakao-badge { display: inline-block; font-size: .72rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: #fee500; color: rgba(0,0,0,.85); vertical-align: middle; }
+.demo-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--brand-soft); border-radius: 12px; padding: 10px 14px; margin: 0 0 14px; font-size: .88rem; }
+.demo-bar > span { flex: 1 1 220px; }
+.wl-cta { margin: 12px 0 4px; }
+.wl-cta p { margin-top: 6px; }
+.sample-tag { display: inline-block; font-size: .7rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--amber-soft); color: var(--amber); vertical-align: 2px; }
+.consent .cs-all { display: flex; gap: 8px; align-items: center; padding: 4px 0 12px; border-bottom: 1px solid var(--line); margin-bottom: 8px; font-size: 1.02rem; }
+.consent .cs-item { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.consent .cs-item > label { display: flex; gap: 8px; align-items: flex-start; }
+.consent input[type=checkbox] { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--brand); flex: none; }
+.consent details { margin: 6px 0 0 28px; font-size: .85rem; }
+.consent summary { cursor: pointer; color: var(--text-2); }
+.consent .btn.big { width: 100%; margin-top: 14px; }
+.lg-t { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: .86rem; }
+.lg-t th, .lg-t td { text-align: left; vertical-align: top; padding: 7px 8px; border: 1px solid var(--line); }
+.lg-t th { width: 26%; background: var(--surface-2); font-weight: 600; white-space: nowrap; }
+.legal { font-size: .93rem; }
+.legal h2 { margin-bottom: 0; }
+.legal h3 { margin: 1.2rem 0 .4rem; font-size: .98rem; }
+.legal ul { padding-left: 1.2rem; margin: .3rem 0; }
+.legal li { margin: .25rem 0; }
+.quota { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .88rem; margin-bottom: 10px; }
+.up-kinds { margin: 12px 0 6px; padding: 0; list-style: none; display: grid; gap: 6px; font-size: .9rem; }
+.spk-name { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid color-mix(in srgb, var(--amber) 25%, transparent); cursor: pointer; }
+.spk-name input { margin-top: 4px; accent-color: var(--brand); }
+.spk-name > span { display: flex; flex-direction: column; gap: 2px; }
+.spk-sample { color: var(--text-2); }
+.lesson-tools { margin: 22px 0 6px; text-align: center; }
+.link-btn { background: none; border: 0; padding: 6px 0; font: inherit; font-size: .88rem; font-weight: 600; color: var(--brand); cursor: pointer; }
+.link-btn.red { color: var(--bad); }
+.acct .set-row input { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); min-width: 0; flex: 0 1 60%; text-align: right; }
+.acct .set-row input[type=date] { text-align: left; }
+.acct .link-btn { display: block; margin-top: 6px; }

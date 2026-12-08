@@ -1,0 +1,13 @@
+# SpeakLoop 시험
+
+진짜 Supabase · Claude API · 카카오 없이 서비스(카카오 계정) 부분을 끝까지 돌려 보는 시험이에요. 돈이 드는 호출은 하지 않아요.
+
+| 시험 | 하는 일 | 실행 |
+|---|---|---|
+| `sql/` | 임시 Postgres(pgserver)에 Supabase 흉내(`stubs.sql`: 역할 · auth · storage)를 깔고 `supabase/migrations/*.sql` 을 적용한 뒤 RLS · 동의 · 예시 수업 · 올리기 한도 · 지우기 · 탈퇴 흐름을 확인 | `uv run --no-project --python 3.12 --with pgserver --with "psycopg[binary]" python tests/sql/test_sql.py` |
+| `worker/` | 메모리 속 가짜 Supabase + 가짜 Claude API(`fake_anthropic.py`)로 `pipeline/service.py` 워커가 대화 파일 · 녹음 작업을 끝까지 처리하는지 (녹음은 실제 Whisper · 화자 구분 · 발음 분석을 돌려 몇 분 걸림, `--no-audio` 로 건너뜀) | `uv run python tests/worker/test_worker.py [--no-audio]` |
+| `ui/guest.py` | 로그인 전(공개 사이트) 화면 | `uv run pipeline/serve.py 8791` 을 켠 채로 `uv run --with playwright python tests/ui/guest.py` |
+| `ui/account.py` | 가짜 supabase-js(`fake_supabase.js`)로 계정 모드: 로그인하고 돌아옴 → 동의 → 예시 수업 → 진도 저장 → 올리기 → 나/상대 확인 → 완료 수업 → 설정 → 수업 지우기 → 로그아웃 → 탈퇴 | 위와 같이 서버를 켠 채로 `uv run --with playwright python tests/ui/account.py` |
+
+- 화면 시험은 이 Mac 의 Google Chrome 을 씁니다(`channel="chrome"`). 스크린샷은 임시 폴더의 `speakloop-shots/` 에 남아요.
+- 워커 시험은 `pipeline/profile`(주인 목소리 프로필)을 건드리지 않는지도 확인해요. 작업 폴더는 임시 폴더에 만들어요.

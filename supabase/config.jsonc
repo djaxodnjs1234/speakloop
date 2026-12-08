@@ -1,0 +1,18 @@
+// SpeakLoop Supabase 설정 — 일부러 꼭 필요한 것만 적었다.
+// `supabase config push` 는 여기 적은 값만 바꾸고, 적지 않은 값(MFA · 연결 풀 · 요청 한도 …)은 서버 값을 그대로 둔다.
+// 올리기 전에 `supabase config diff` 로 바뀌는 것을 먼저 본다.
+//
+// 카카오 로그인(REST API 키 · Client Secret · 이메일 없이 가입 허용)은 CLI 가 다루지 않는 항목이라
+// Supabase 대시보드 → Authentication → Sign In / Providers → Kakao 에서 넣는다 (notes/launch.md).
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "speakloop",
+  "auth": {
+    // 공개 사이트(GitHub Pages). 카카오 로그인 뒤 이 주소로 돌아온다 (docs/js/account.js 의 redirectTo)
+    "site_url": "https://djaxodnjs1234.github.io/speakloop/",
+    // 미리 보기(uv run pipeline/serve.py → http://localhost:8000)에서 시험할 때 쓰는 주소도 허용
+    "additional_redirect_urls": ["https://djaxodnjs1234.github.io/speakloop/", "http://localhost:8000/", "http://127.0.0.1:8000/"],
+    // 카카오 로그인만 쓴다 — 공개 키로 이메일 계정을 마구 만들지 못하게 이메일 가입을 끈다
+    "email": { "enabled": false }
+  }
+}

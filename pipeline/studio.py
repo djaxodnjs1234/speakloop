@@ -12,6 +12,7 @@
       주인 모드는 바깥 문(127.0.0.1:8766)도 연다 — Tailscale Funnel 이 폰 · 공개 사이트 요청을 여기로 넘기고,
       연결 열쇠가 맞아야 받는다(remote.py). 받는 일은 REMOTE_GET · REMOTE_POST · 진도 맞추기(sync.py)뿐.
 비용: 0원 — 로컬 모델 + 각자 이미 가진 AI 계정(claude -p / codex exec).
+서비스(카카오 계정): .env 에 Supabase 설정이 있으면 서비스 워커(service.py)도 같이 돌려, 계정 사용자가 올린 수업을 처리한다.
 """
 from __future__ import annotations
 
@@ -38,6 +39,7 @@ from common import DATA, DOCS, LESSONS, MEDIA, MODE, OWNER, RECS, ROOT, USER, WO
 from serve import Handler as StaticHandler
 import backup
 import remote
+import service
 import sync
 import report
 import settings
@@ -165,7 +167,9 @@ def run_job(job: Job) -> None:
     if "process" not in job.done_steps:
         job.step = "process"
         cmd = ["uv", "run", "pipeline/process.py", "--ids", lid] + (["--force"] if job.force else [])
-        if run_logged(job, cmd) != 0 or not (LESSONS / lid / "transcript.json").exists():
+        with service.HEAVY:  # 서비스 워커와 번갈아
+            rc = run_logged(job, cmd)
+        if rc != 0 or not (LESSONS / lid / "transcript.json").exists():
             raise RuntimeError("녹음 처리에 실패했어요. 아래 기록을 확인해 주세요.")
         job.done_steps.append("process")
     # 2. 화자 확인 (불확실할 때만 묻는다)
@@ -379,7 +383,8 @@ class Handler(StaticHandler):
             eng = report.ENGINES[s["engine"]]
             return self._json({"ok": True, "app": "speakloop-studio", "scorer": bool(SCORER and SCORER.model),
                                "mode": MODE, "settings": s, "engine": {"id": s["engine"], "label": eng["label"], "model": eng["model"]},
-                               "site": remote.site_url() if OWNER else None, "remote": self.REMOTE})
+                               "site": remote.site_url() if OWNER else None, "remote": self.REMOTE,
+                               "service": {k: service.STATE[k] for k in ("configured", "running", "job", "done", "error", "seen")}})
         if u.path == "/api/settings":
             return self._json(settings.load())
         if u.path == "/api/setup":
@@ -640,6 +645,8 @@ def main() -> None:
         log(f"⚠️ {report.ENGINES[eng]['label']} 프로그램을 찾지 못했어요. 화면의 '시작하기'에서 설치해 주세요.")
     threading.Thread(target=worker, daemon=True).start()
     threading.Thread(target=load_scorer, daemon=True).start()
+    if OWNER and service.start_background():  # 카카오 계정 사용자가 올린 수업 처리 (.env 에 Supabase 설정이 있을 때)
+        log("서비스 워커를 켰어요 (카카오 계정 수업 처리)")
     ThreadingHTTPServer.daemon_threads = True
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), partial(Handler, directory=str(DOCS)))
     if OWNER:  # 바깥 문: 연결 열쇠가 있어야만 받는다

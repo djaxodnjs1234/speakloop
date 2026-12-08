@@ -1,7 +1,8 @@
 /* =========================================================
    SpeakLoop — app.js : 화면 전환(해시 라우터)과 화면들
    #/home · #/welcome(처음 안내) · #/about(사용한 모델) · #/install(내 Mac에 설치하기)
-   #/add(수업 추가, 내 PC) · #/setup(시작하기·스튜디오 설정, 내 PC) · #/lessons · #/lesson/<id>[/<줄>|/report|/pron] · #/practice · #/sounds · #/sound/<패턴> · #/stats
+   #/add(수업 추가: 카카오 계정 · 내 PC) · #/setup(시작하기·스튜디오 설정, 내 PC) · #/lessons · #/lesson/<id>[/<줄>|/report|/pron] · #/practice · #/sounds · #/sound/<패턴> · #/stats
+   #/start(처음 동의, 계정) · #/login(카카오 로그인) · #/privacy · #/terms
    ========================================================= */
 (function (SL) {
   'use strict';
@@ -12,7 +13,7 @@
   function dday() {
     if (!SL.CONFIG.PROGRAM_START) return '';
     var n = SL.diffDays(SL.today(), SL.CONFIG.PROGRAM_START);
-    return n > 0 ? 'D-' + n : n === 0 ? 'D-DAY' : SL.mode === 'personal' ? 'D+' + (-n) : '연수 ' + (1 - n) + '일차';
+    return n > 0 ? 'D-' + n : n === 0 ? 'D-DAY' : SL.mode === 'owner' ? '연수 ' + (1 - n) + '일차' : 'D+' + (-n);
   }
   function ddayLine() {
     var d = dday();
@@ -21,25 +22,31 @@
   }
   function pct(v) { return Math.round((v || 0) * 100) + '%'; }
 
-  /* ---------------- 처음 온 사람(조교님 등)을 위한 안내 ---------------- */
+  /* ---------------- 처음 온 사람을 위한 안내 ---------------- */
   // 이 브라우저에서 처음 열었을 때와 #/welcome 으로 열었을 때 홈 맨 위에 보여 준다.
+  // 로그인 전: 예시 수업으로 둘러보기 + 카카오로 시작하기 · 로그인 뒤: 예시 수업 → 내 녹음 올리기
+  var DEMO_LESSON = '2026-11-20';   // 둘러보기에서 먼저 보여 줄 예시 수업 (리포트가 잘 나온 수업)
   function welcomeCard(lessons) {
-    var pick = lessons.filter(function (l) { return l.id === '2026-11-20'; })[0] || lessons[0];
+    var acct = SL.mode === 'account';
+    var pick = lessons.filter(function (l) { return acct ? l.sample : l.id === DEMO_LESSON; })[0] || lessons[lessons.length - 1];
     var lid = pick ? pick.id : '';
     var step = function (href, title, desc) {
       return '<li><a href="' + href + '"><b>' + title + '</b><span>' + desc + '</span></a></li>';
     };
     return '<section class="card welcome" data-welcome>' +
-      '<h2>👋 SpeakLoop 둘러보기</h2>' +
-      '<p>필리핀 선생님과 한 영어 수업 녹음으로 만든 듣기·발음 교정 사이트예요. 아래 순서로 눌러 보세요.</p>' +
+      '<h2>' + (acct ? '👋 이렇게 써 보세요' : '👋 SpeakLoop 둘러보기') + '</h2>' +
+      '<p>' + (acct ? '내 계정에 <b>예시 수업</b>을 하나 넣어 뒀어요. 둘러본 뒤 내 수업 녹음이나 대화 파일을 올려 보세요.'
+        : '영어 수업 녹음이나 대화 파일을 올리면 <b>받아 적기 · 발음 분석 · 교정 리포트</b>를 만들어 주는 영어 말하기 연습 서비스예요. 지금 보이는 수업은 <b>예시</b>예요. 아래 순서로 눌러 보세요.') + '</p>' +
       '<ol class="wl-steps">' +
         (lid ? step('#/lesson/' + lid, '🎧 수업 듣기', '문장을 누르면 그 부분부터 재생돼요') +
-               step('#/lesson/' + lid + '/report', '📝 리포트 보기', '선생님이 고쳐 준 것과 고칠 점을 정리했어요') : '') +
-        step('#/practice/today', '🎙 단어 카드 연습', '내 발음을 녹음하고 원어민 발음과 비교해요') +
-        step('#/practice/mp', '👂 최소대립쌍 듣기', 'right/light처럼 헷갈리는 소리를 귀로 구분해요') +
+               step('#/lesson/' + lid + '/report', '📝 리포트 보기', '선생님이 고쳐 준 것과 고칠 점을 AI가 정리했어요') : '') +
+        step('#/practice/today', '🎙 단어 · 문장 카드 연습', '내 발음을 녹음하고 원어민 발음과 비교해요') +
+        (acct ? step('#/add', '📂 내 녹음 올리기', '녹음(mp3 · m4a …)이나 대화 파일(txt · vtt · srt)을 올려요')
+          : step('#/practice/mp', '👂 최소대립쌍 듣기', 'right/light처럼 헷갈리는 소리를 귀로 구분해요')) +
       '</ol>' +
-      '<p class="muted sm">마이크 권한을 물으면 허용해 주세요. 연습 기록과 녹음은 이 기기에만 저장돼요. ' +
-        '<a href="#/about">어떤 AI 모델을 쓰는지 보기 →</a> · <a href="#/install">내 Mac에 설치해서 내 수업으로 쓰기 →</a></p>' +
+      (acct ? '' : '<div class="wl-cta">' + SL.AccountUI.loginButton('카카오로 시작하기', 'big') +
+        '<p class="muted sm">로그인하면 내 녹음으로 수업을 만들 수 있고, 예시 수업 1개를 넣어 드려요.</p></div>') +
+      '<p class="muted sm">마이크 권한을 물으면 허용해 주세요. <a href="#/about">어떻게 만드나요 →</a></p>' +
       '<button class="btn" data-welcome-close>닫기</button>' +
     '</section>';
   }
@@ -64,8 +71,8 @@
     tab('home');
     Promise.all([SL.data.lessons(), SL.data.deck()]).then(function (r) {
       var lessons = r[0], deck = r[1], q = SL.Practice.queue(deck), latest = lessons[0];
-      var personal = SL.mode === 'personal';
-      var welcome = !personal && (showWelcome || !SL.state.welcomed);
+      var personal = SL.mode === 'personal', acct = SL.mode === 'account';
+      var welcome = !personal && (showWelcome || (acct ? !SL.state.acctWelcomed : !SL.state.welcomed));
       var agg = SL.aggregatePatterns(lessons, 3);
       var weak = Object.keys(agg).filter(function (k) { return agg[k].n >= 8 && agg[k].err > 0; })
         .sort(function (a, b) { return agg[b].rate - agg[a].rate; }).slice(0, 3);
@@ -75,7 +82,7 @@
           '<div class="brand"><img class="logo-img" src="icons/icon-192.png" alt=""> SpeakLoop</div>' +
           ddayLine() +
         '</header>' +
-        (welcome ? welcomeCard(lessons) : '') + (personal ? '<div data-start-card></div>' : '') +
+        (welcome ? welcomeCard(lessons) : SL.AccountUI.guestBar()) + (personal ? '<div data-start-card></div>' : '') +
         '<section class="card today">' +
           '<div class="today-l"><h2>오늘의 연습</h2><p><b>' + q.due.length + '</b> 복습 · <b>' + q.fresh.length + '</b> 새 항목</p>' +
           '<p class="muted sm">🔥 ' + SL.currentStreak() + '일 연속 · 오늘 ' + d.a + '개 · 녹음 ' + (d.rec || 0) + '번</p></div>' +
@@ -98,8 +105,10 @@
       if (b) b.onclick = function () { SL.Sfx.unlock(); location.hash = '#/practice/today'; };
       var wc = $('[data-welcome-close]', view);
       if (wc) wc.onclick = function () {
-        SL.state.welcomed = true; SL.save();
-        var card = $('[data-welcome]', view); if (card) card.remove();
+        if (acct) SL.state.acctWelcomed = true; else SL.state.welcomed = true;
+        SL.save();
+        var card = $('[data-welcome]', view);
+        if (card) { card.insertAdjacentHTML('afterend', SL.AccountUI.guestBar()); card.remove(); }
         // #/welcome 으로 들어왔으면 새로고침해도 다시 뜨지 않게 주소를 홈으로 바꿔 둔다
         if (/^#\/?welcome/.test(location.hash)) history.replaceState(null, '', '#/home');
       };
@@ -110,7 +119,7 @@
     });
   }
   function emptyLessons() {
-    return SL.local ? '<section class="card"><p>아직 수업이 없어요. 수업 녹음 파일을 올려 보세요.</p><a class="btn primary" href="#/add">＋ 수업 올리기</a></section>'
+    return SL.local || SL.mode === 'account' ? '<section class="card"><p>아직 수업이 없어요. 수업 녹음이나 대화 파일을 올려 보세요.</p><a class="btn primary" href="#/add">＋ 수업 올리기</a></section>'
       : '<section class="card"><p>아직 처리된 수업이 없어요.</p></section>';
   }
   function spark(pts) {
@@ -120,10 +129,12 @@
     return '<svg class="spark" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true"><path d="' + d + '"/></svg>';
   }
   function lessonRow(l) {
-    return '<a class="lesson-row" href="#/lesson/' + l.id + '">' +
-      '<div class="lr-date"><b>' + l.date.slice(5).replace('-', '/') + '</b><small>' + Math.round(l.duration / 60) + '분</small></div>' +
-      '<div class="lr-main"><div class="lr-title">' + esc(l.title || SL.fmtDate(l.date) + ' 수업') + '</div>' +
-        ((l.warn || []).indexOf('me_quiet') >= 0
+    var text = l.kind === 'text';
+    return '<a class="lesson-row" href="#/lesson/' + esc(l.id) + '">' +
+      '<div class="lr-date"><b>' + l.date.slice(5).replace('-', '/') + '</b><small>' + (text ? '대화' : Math.round(l.duration / 60) + '분') + '</small></div>' +
+      '<div class="lr-main"><div class="lr-title">' + (l.sample ? '<span class="sample-tag">예시</span> ' : '') + esc(l.title || SL.fmtDate(l.date) + ' 수업') + '</div>' +
+        (text ? '<div class="lr-meta">💬 대화 파일 · 내 발화 ' + pct(l.me_ratio) + (l.analyzed ? ' · 교정 ' + l.corrections : ' · <span class="muted">리포트 없음</span>') + '</div>'
+        : (l.warn || []).indexOf('me_quiet') >= 0
           ? '<div class="lr-meta"><span class="warn-tag">🎧 듣기용</span> 내 목소리가 거의 녹음되지 않은 수업' + (l.analyzed ? ' · 교정 ' + l.corrections : '') + '</div>'
           : '<div class="lr-meta">' + ((l.warn || []).indexOf('me_soft') >= 0 ? '<span class="warn-tag">🎙 작게 녹음</span> ' : '') + '내 발화 ' + pct(l.me_ratio) + ' · ' + l.me_wpm + ' WPM · 발음 표시 <b class="red">' + l.flags_high + '</b>+' + l.flags_mid +
             (l.analyzed ? ' · 교정 ' + l.corrections : ' · <span class="muted">리포트 없음</span>') + '</div>') + '</div><span class="chev">›</span></a>';
@@ -133,8 +144,8 @@
   function lessons() {
     tab('lessons');
     SL.data.lessons().then(function (ls) {
-      view.innerHTML = '<header class="page-h"><h1>수업</h1><a class="btn sm' + (SL.local ? ' primary' : '') + '" href="#/add">＋ 수업 추가</a>' +
-        '<p class="muted">' + esc(SL.CONFIG.LESSON_DESC) + ' ' + ls.length + '개</p></header>' +
+      view.innerHTML = '<header class="page-h"><h1>수업</h1><a class="btn sm' + (SL.local || SL.mode === 'account' ? ' primary' : '') + '" href="#/add">＋ 수업 추가</a>' +
+        '<p class="muted">' + esc(SL.CONFIG.LESSON_DESC) + ' ' + ls.length + '개</p></header>' + SL.AccountUI.guestBar() +
         (ls.length ? '<section class="card list">' + ls.map(lessonRow).join('') + '</section>' : emptyLessons());
     });
   }
@@ -179,10 +190,15 @@
   }
   function shadowStart() {
     SL.data.lessons().then(function (ls) {
-      var ids = ls.slice(0, 3).map(function (l) { return l.id; });
+      var ids = ls.filter(function (l) { return l.kind !== 'text'; }).slice(0, 3).map(function (l) { return l.id; });
       return Promise.all(ids.map(SL.data.transcript)).then(function (trs) {
         var pool = [];
         trs.forEach(function (tr) { tr.lines.forEach(function (ln) { var n = ln.w.length, d = ln.e - ln.s; if (ln.sp === 't' && n >= 5 && n <= 18 && d >= 1.5 && d <= 7) pool.push(Object.assign({ lid: tr.id }, ln)); }); });
+        if (!pool.length) {
+          view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/practice">←</a><h1>🗣 문장 섀도잉</h1></header>' +
+            '<section class="card"><p>따라 할 수업 음성이 아직 없어요. 수업 녹음을 올리면 선생님 문장으로 섀도잉할 수 있어요.</p></section>';
+          return;
+        }
         SL.Practice.shadow(view, SL.shuffle(pool).slice(0, 8), function () { location.hash = '#/practice'; });
       });
     });
@@ -267,13 +283,14 @@
   function stats() {
     tab('stats');
     Promise.all([SL.data.lessons(), SL.data.deck(), SL.Takes.count()]).then(function (r) {
-      var ls = r[0].slice().reverse(), deck = r[1], takes = r[2], s = SL.state;
-      var P = function (f) { return ls.map(function (l) { return { x: l.date.slice(5).replace('-', '/'), y: f(l) }; }); };
+      var all = r[0].slice().reverse(), deck = r[1], takes = r[2], s = SL.state;
+      var ls = all.filter(function (l) { return l.kind !== 'text'; });   // 속도 · 발음 그래프는 녹음 수업만
+      var P = function (f, src) { return (src || ls).map(function (l) { return { x: l.date.slice(5).replace('-', '/'), y: f(l) }; }); };
       var mastered = deck.filter(function (i) { return SL.statusOf(i.id) === 'mastered'; }).length;
       var learning = deck.filter(function (i) { return SL.statusOf(i.id) === 'learning'; }).length;
       var days = Object.keys(s.days).length;
       var flagRate = function (l) { return l.me_words ? (l.flags_high + l.flags_mid) / l.me_words * 100 : 0; };
-      view.innerHTML = '<header class="page-h"><h1>기록</h1></header>' +
+      view.innerHTML = '<header class="page-h"><h1>기록</h1></header>' + SL.AccountUI.accountCard() +
         '<section class="card"><div class="tiles">' +
           '<div class="tile"><b>' + days + '</b><span>연습한 날</span></div><div class="tile"><b>🔥 ' + SL.currentStreak() + '</b><span>연속 (최고 ' + s.streak.best + ')</span></div>' +
           '<div class="tile"><b>' + mastered + '</b><span>익힌 항목</span></div><div class="tile"><b>' + learning + '</b><span>연습 중</span></div>' +
@@ -281,7 +298,7 @@
         '</div></section>' +
         '<section class="card"><h3>발음 표시 / 내 말 100단어</h3>' + lineChart(P(flagRate)) + '<p class="muted sm">낮아질수록 좋아요.</p></section>' +
         '<section class="card"><h3>내 말 속도 (WPM)</h3>' + lineChart(P(function (l) { return l.me_wpm; })) + '</section>' +
-        '<section class="card"><h3>내가 말한 비율</h3>' + lineChart(P(function (l) { return l.me_ratio; }), { pct: true }) + '</section>' +
+        '<section class="card"><h3>내가 말한 비율</h3>' + lineChart(P(function (l) { return l.me_ratio; }, all), { pct: true }) + '</section>' +
         '<section class="card"><h3>um·uh / 분</h3>' + lineChart(P(function (l) { return l.me_fpm; })) + '</section>' +
         '<section class="card"><h3>⚙️ 설정</h3>' +
           '<label class="set-row">하루 새 항목 <select data-set="dailyNew">' + [5, 10, 15, 20].map(function (n) { return '<option' + (n === s.settings.dailyNew ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>' +
@@ -292,14 +309,17 @@
           '<div class="set-btns"><button class="btn" data-export>⬇️ 내보내기</button><button class="btn" data-import>⬆️ 가져오기</button><input type="file" accept=".zip,.json,application/zip,application/json" data-file hidden></div>' +
           '<p class="muted sm">' + (SL.Backup.withLessons()
             ? '진도 · 내 녹음 · 이 Mac의 수업(받아 적기 · 발음 분석 · 리포트 · 음성)을 파일 하나로 내보내요. 다른 Mac의 SpeakLoop 스튜디오에서 가져오면 그대로 옮겨져요.'
-            : '진도와 내 녹음은 이 기기(브라우저)에만 저장돼요. 폰 ↔ Mac은 내보내기 → 가져오기로 옮기세요. 수업 · 리포트는 사이트에 있어서 어디서나 그대로 보여요.') + '</p>' +
-          (SL.mode === 'personal' ? '' : '<a class="more left" href="#/connect">📱 ' + (SL.remote ? '내 Mac과 연결됨' : SL.local ? '폰 연결 (바깥에서도 쓰기)' : '내 Mac과 연결하기 (올리기 · 정밀 분석)') + '</a>') +
+            : SL.mode === 'account' ? '진도는 내 계정에 저장돼 어느 기기에서 로그인해도 이어져요. 연습 녹음(내 목소리)은 이 기기에만 있어요 — 다른 기기로 옮기려면 내보내기 → 가져오기.'
+            : '진도와 연습 녹음은 이 기기(브라우저)에만 저장돼요. 다른 기기로 옮기려면 내보내기 → 가져오기. 로그인하면 진도가 계정에 저장돼요.') + '</p>' +
+          (SL.local || SL.Remote.cfg() ? '<a class="more left" href="#/connect">📱 ' + (SL.remote ? '내 Mac과 연결됨' : SL.local ? '폰 연결 (바깥에서도 쓰기)' : '내 Mac과 연결하기 (올리기 · 정밀 분석)') + '</a>' : '') +
           (SL.local && !SL.remote ? '<a class="more left" href="#/setup">⚙️ ' + (SL.mode === 'personal' ? '시작하기 · 스튜디오 설정' : '스튜디오 설정 (리포트 AI · D-day)') + '</a>' : '') +
           (SL.mode === 'personal' ? '' : '<a class="more left" href="#/welcome">👋 처음 안내 다시 보기</a>') +
-          '<a class="more left" href="#/about">🛠 사용한 모델 보기</a>' +
-          (SL.local ? '' : '<a class="more left" href="#/install">💻 내 Mac에 설치해서 내 수업으로 쓰기</a>') +
-          '<p class="muted sm">SpeakLoop v' + SL.CONFIG.APP_VERSION + ' · 원어민 녹음: Wikimedia Commons(Wiktionary, Lingua Libre, CC BY-SA)</p>' +
+          '<a class="more left" href="#/about">🛠 어떻게 만드나요 (사용한 모델)</a>' +
+          (SL.local ? '' : '<a class="more left" href="#/privacy">🔒 개인정보 처리방침</a><a class="more left" href="#/terms">📄 이용약관</a>') +
+          '<p class="muted sm">SpeakLoop v' + SL.CONFIG.APP_VERSION + ' · 원어민 녹음: Wikimedia Commons(Wiktionary, Lingua Libre, CC BY-SA)' +
+            (SL.CONFIG.CONTACT && !SL.local ? ' · 문의: ' + esc(SL.CONFIG.CONTACT) : '') + '</p>' +
         '</section>';
+      SL.AccountUI.bindAccountCard(view);
       $$('[data-set]', view).forEach(function (el) {
         el.onchange = function () {
           var k = el.getAttribute('data-set');
@@ -336,42 +356,45 @@
   }
 
   /* ---------------- 사용한 모델 · 만든 방법 ---------------- */
-  // 모델을 바꾸면 여기와 README '사용한 모델'을 같이 고친다.
+  // 모델을 바꾸면 여기와 README '사용한 모델', pipeline/report.py 의 API · ENGINES 를 같이 고친다.
   function about() {
     tab('stats');
     var row = function (what, model, id, desc) {
       return '<div class="mdl-row"><div class="mdl-what">' + what + '</div><div class="mdl-body"><b class="mdl-name">' + model + '</b>' +
         (id ? '<code>' + id + '</code>' : '') + '<p>' + desc + '</p></div></div>';
     };
-    view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/stats">←</a><h1>사용한 모델</h1>' +
-      '<p class="muted">어떤 부분을 어떤 모델이 하는지 정리했어요. 모두 추가 비용 없이 돌아가요.</p></header>' +
-      '<section class="card mdl-card"><h3>💻 Mac에서 돌리는 무료 공개 모델</h3>' +
-        '<p class="muted sm">수업 녹음을 처리할 때와 스튜디오(내 PC 모드)의 발음 정밀 분석에 써요. 인터넷으로 보내지 않고 Mac 안에서만 계산해요.</p>' +
+    var mac = SL.local && !SL.remote;   // 이 Mac 의 스튜디오 창: 리포트는 각자 구독 계정으로
+    view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/stats">←</a><h1>어떻게 만드나요</h1>' +
+      '<p class="muted">녹음 한 개가 수업이 되기까지 어떤 모델이 무엇을 하는지 정리했어요.</p></header>' +
+      '<section class="card mdl-card"><h3>🎧 녹음 처리 — 공개 AI 모델</h3>' +
+        '<p class="muted sm">' + (mac ? '이 Mac 안에서만 계산해요. 녹음 소리를 인터넷으로 보내지 않아요.'
+          : '올린 녹음은 SpeakLoop 처리 컴퓨터(Apple 칩 Mac)에서 이 모델들로 처리해요. 녹음 소리를 외부 AI 회사로 보내지 않고, 원본 파일은 처리가 끝나면 바로 지워요.') + '</p>' +
         row('📝 받아 적기', 'Whisper large-v3-turbo', 'mlx-community/whisper-large-v3-turbo',
           'OpenAI가 공개한 음성 인식 모델을 Apple 칩에서 빠르게 돌리는 MLX 버전이에요. 문장과 단어마다 말한 시간까지 적어요.') +
         row('👥 누가 말했나', 'pyannote 3.0 + WeSpeaker ResNet34', 'sherpa-onnx',
-          '목소리를 구간으로 나누고, 저장해 둔 내 목소리·선생님 목소리와 비교해 줄마다 나/선생님을 정해요.') +
+          '목소리를 구간으로 나눠 줄마다 나/상대를 정해요. 처음에 ‘나’가 맞는지 한 번 물어봐요 (목소리 정보는 저장하지 않아요).') +
         row('👄 발음 판정', 'wav2vec2 XLSR-53 (음소 인식)', 'facebook/wav2vec2-xlsr-53-espeak-cv-ft',
           'Meta가 공개한 모델로, 녹음을 글자가 아니라 <b>소리(음소)</b> 단위로 들어요. 정답 소리는 <b>eSpeak NG</b>(미국 영어 발음 사전)로 만들고, ' +
-          '한국인이 자주 바꾸는 소리(θ→s, r→l 등)와 비교해 어느 쪽에 더 가까운지 봐요. 수업의 발음 표시와 💻 정밀 분석이 모두 이 모델이에요.') +
+          '한국인이 자주 바꾸는 소리(θ→s, r→l 등)와 비교해 어느 쪽에 더 가까운지 봐요.') +
       '</section>' +
-      '<section class="card mdl-card"><h3>🤖 교정 리포트 AI (각자 이미 쓰는 구독, 추가 비용 없음)</h3>' +
-        '<p class="muted sm">' + (SL.local ? '이 Mac은 지금 <b>' + esc(engineName()) + '</b>로 리포트를 써요. <a href="#/setup">바꾸기 →</a>'
-          : '이 사이트의 리포트는 Claude Opus 5.5가 썼어요. 내 Mac에 설치한 사람은 아래 둘 중 자기 계정을 골라 써요.') + '</p>' +
-        row('📋 교정 리포트', 'Claude Opus 5.5', 'claude-opus-5-5 · Claude Code',
-          '받아 적은 스크립트와 발음 판정 결과를 읽고, 선생님이 고쳐 준 것·어색한 표현·발음 우선순위·쓸 만한 표현을 한국어로 정리해요.') +
-        row('📋 교정 리포트 (선택)', 'ChatGPT · Codex', 'codex exec · 그 계정의 기본 모델',
-          '설치한 사람이 ChatGPT 계정을 고르면 같은 규칙으로 OpenAI 모델이 리포트를 써요.') +
-        '<p class="muted sm">어느 AI든 형식 검사(validate.py)를 통과한 리포트만 저장해요. AI는 <b>글만 읽고 녹음 소리는 직접 듣지 않아요.</b></p>' +
+      '<section class="card mdl-card"><h3>🤖 교정 리포트 — Claude</h3>' +
+        (mac ? '<p class="muted sm">이 Mac은 지금 <b>' + esc(engineName()) + '</b>로 리포트를 써요 (내 구독 계정, 추가 요금 없음). <a href="#/setup">바꾸기 →</a></p>' +
+          row('📋 교정 리포트', 'Claude Opus 5.5', 'claude-opus-5-5 · Claude Code', '내 Claude 구독으로 Claude Code가 리포트를 써요.') +
+          row('📋 교정 리포트 (선택)', 'ChatGPT · Codex', 'codex exec · 그 계정의 기본 모델', 'ChatGPT 계정을 고르면 같은 규칙으로 OpenAI 모델이 리포트를 써요.')
+        : '<p class="muted sm">받아 적은 글과 발음 판정 결과만 Anthropic의 Claude API로 보내 리포트를 써요. API로 보낸 내용은 AI 학습에 쓰이지 않아요.</p>' +
+          row('📋 교정 리포트', 'Claude Opus 5.5', 'claude-opus-5-5 · Claude API',
+            '스크립트와 발음 판정 결과를 읽고, 선생님이 고쳐 준 것 · 어색한 표현 · 발음 우선순위 · 쓸 만한 표현 · 다음 수업에서 물어볼 것을 한국어로 정리해요.')) +
+        '<p class="muted sm">정해진 형식 검사(validate.py)를 통과한 리포트만 저장해요. AI는 <b>글만 읽고 녹음 소리는 직접 듣지 않아요.</b> ' +
+          '대화 파일(글)로 올린 수업은 음성이 없어서 발음 분석 없이 리포트만 만들어요.</p>' +
       '</section>' +
       '<section class="card mdl-card"><h3>📱 폰 · 브라우저</h3>' +
         row('🤖 기계가 알아들었나', '브라우저 내장 음성인식', 'Web Speech API',
           '따라 말하기에서 내 말을 기계가 어떤 단어로 알아들었는지 보여 줘요. 크롬에서는 Google 음성인식이 처리해요.') +
         row('🔊 원어민 발음', 'AI가 아닌 사람 녹음', 'Wikimedia Commons',
-          '위키낱말사전·Lingua Libre에 올라온 원어민 <b>사람 녹음</b>이에요. AI 음성(TTS)은 쓰지 않아요.') +
+          '위키낱말사전 · Lingua Libre에 올라온 원어민 <b>사람 녹음</b>이에요. AI 음성(TTS)은 쓰지 않아요.') +
       '</section>' +
       '<p class="muted sm">자동 판정이라 틀릴 수 있어요. 한 번의 결과보다 여러 번 반복되는 패턴과 추이를 보세요.</p>' +
-      (SL.local ? '' : '<a class="more left" href="#/install">💻 내 Mac에 설치해서 내 수업으로 쓰기 →</a>');
+      (SL.local ? '' : '<a class="more left" href="#/install">💻 (고급) 내 Mac에 직접 설치해서 쓰기 →</a>');
   }
   function engineName() { var e = SL.studio && SL.studio.engine; return e ? e.label + ' · ' + e.model : 'AI'; }
 
@@ -382,7 +405,8 @@
     tab('stats');
     var li = function (t) { return '<li>' + t + '</li>'; };
     view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/about">←</a><h1>💻 내 Mac에 설치하기</h1>' +
-      '<p class="muted">SpeakLoop 스튜디오를 내 Mac에 설치하면 <b>내 수업 녹음</b>으로 받아 적기 · 발음 분석 · 교정 리포트를 만들고, 녹음할 때 발음 정밀 분석까지 쓸 수 있어요. 무료 공개 프로그램이에요.</p></header>' +
+      '<p class="muted">SpeakLoop 스튜디오를 내 Mac에 설치하면 <b>내 수업 녹음</b>으로 받아 적기 · 발음 분석 · 교정 리포트를 만들고, 녹음할 때 발음 정밀 분석까지 쓸 수 있어요. 무료 공개 프로그램이에요.</p>' +
+      (SL.local ? '' : '<p class="muted sm">설치 없이 쓰려면 <a href="#/add">카카오로 로그인해서 올리기</a>가 더 간단해요. 설치판은 녹음과 기록을 모두 내 Mac에만 두고 싶은 분께 맞아요.</p>') + '</header>' +
       (SL.local ? '<section class="card"><p class="good-txt">✓ 이 Mac에는 이미 설치되어 있어요. <a href="#/setup">시작하기 →</a></p></section>' : '') +
       '<section class="card"><h3>이런 분께 맞아요</h3><ul class="plain inst">' +
         li('🍎 <b>Apple 칩(M1 이상) Mac</b> — 인텔 Mac, Windows, 폰에서는 설치할 수 없어요') +
@@ -428,6 +452,8 @@
     SL.Clip.stop(); SL.Voice.stop();
     document.body.classList.toggle('in-lesson', parts[0] === 'lesson');
     window.scrollTo(0, 0);
+    // 카카오 계정: 동의 전에는 동의 화면만 (약관 · 처리방침은 읽을 수 있게)
+    if (SL.Account.needAgree() && ['start', 'privacy', 'terms'].indexOf(parts[0]) < 0) { tab(''); return SL.AccountUI.startScreen(view); }
     switch (parts[0]) {
       case 'lessons': return lessons();
       case 'lesson':
@@ -435,7 +461,14 @@
         if (parts[2] === 'report' || parts[2] === 'pron') return SL.Player.open(view, parts[1], { line: null, pane: parts[2] });
         return SL.Player.open(view, parts[1], { line: parts[2] != null ? +parts[2] : null, pane: parts[2] != null ? 'script' : null });
       case 'welcome': return home(true);
-      case 'add': tab('lessons'); return SL.StudioUI.addScreen(view);
+      case 'add':
+        tab('lessons');
+        // 이 Mac(스튜디오) · 연결한 Mac 이 있으면 Mac 으로 올리기, 아니면 카카오 계정으로 올리기
+        if (SL.local || (SL.Remote.cfg() && SL.mode !== 'account')) return SL.StudioUI.addScreen(view);
+        return SL.AccountUI.addScreen(view);
+      case 'start': tab(''); if (SL.Account.needAgree()) return SL.AccountUI.startScreen(view); location.replace('#/home'); return;
+      case 'login': tab(''); if (SL.mode !== 'account') SL.Account.login(); return home();
+      case 'privacy': case 'terms': tab('stats'); return SL.Legal.page(view, parts[0]);
       case 'practice': return practice(parts.slice(1).join('/'));
       case 'sounds': return sounds();
       case 'sound': return sound(parts[1]);
@@ -455,7 +488,7 @@
   $('#sheet-backdrop').addEventListener('click', SL.closeSheet);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') SL.closeSheet(); });
   document.addEventListener('pointerdown', function () { SL.Sfx.unlock(); }, { once: true });
-  SL.localReady.then(route);  // 내 PC 모드인지 확인한 뒤 첫 화면
+  SL.Account.ready.then(route);  // 내 PC 모드 · 카카오 계정인지 확인한 뒤 첫 화면
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
 })(window.SL);

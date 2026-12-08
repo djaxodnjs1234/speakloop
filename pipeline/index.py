@@ -26,7 +26,7 @@ def _lesson_entry(tr, pr, an) -> dict:
     st = tr.get("stats", {})
     flags = pr.get("flags", [])
     return {
-        "id": tr["id"], "date": tr["date"], "duration": tr["duration"],
+        "id": tr["id"], "date": tr["date"], "kind": tr.get("kind", "audio"), "duration": tr["duration"],
         "title": an.get("title", ""), "summary": an.get("summary", ""),
         "me_ratio": st.get("me_ratio", 0),
         "me_wpm": st.get("me", {}).get("wpm", 0),
@@ -40,6 +40,15 @@ def _lesson_entry(tr, pr, an) -> dict:
         "analyzed": bool(an),
         "warn": tr.get("warn", []),
     }
+
+
+def deck_items(all_: list[tuple[dict, dict, dict]]) -> list[dict]:
+    """(transcript, pron, analysis) 목록 → 연습 덱. service.py 가 계정마다 덱을 만들 때도 쓴다."""
+    return _deck(all_)
+
+
+def lesson_entry(tr: dict, pr: dict | None, an: dict | None) -> dict:
+    return _lesson_entry(tr, pr or {}, an or {})
 
 
 def _deck(all_):
@@ -117,8 +126,9 @@ def _deck(all_):
     for tr, _, an in all_:
         for k, c in enumerate(an.get("corrections", [])):
             lines = tr["lines"]
-            def clip(i):
-                return {"s": lines[i]["s"], "e": lines[i]["e"], "l": i} if i is not None and 0 <= i < len(lines) else None
+            def clip(i):  # 대화 파일(글)로 만든 수업은 들을 음성이 없다
+                ok = i is not None and 0 <= i < len(lines) and tr.get("kind") != "text"
+                return {"s": lines[i]["s"], "e": lines[i]["e"], "l": i} if ok else None
             items.append({"id": f"c:{tr['id']}:{k}", "kind": "sentence", "lid": tr["id"], "type": c.get("type", ""),
                           "said": c.get("said", ""), "better": c.get("better", ""), "why": c.get("why", ""),
                           "by": c.get("by", "claude"), "mine": clip(c.get("l")), "ref": clip(c.get("ref_l")),

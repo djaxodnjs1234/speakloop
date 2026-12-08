@@ -1,7 +1,7 @@
 {
-  "name": "SpeakLoop — 내 수업으로 하는 영어 발음 교정",
+  "name": "SpeakLoop — 영어 수업 녹음으로 하는 말하기 · 발음 교정",
   "short_name": "SpeakLoop",
-  "description": "수업 녹음으로 듣기·말하기·발음 교정",
+  "description": "영어 수업 녹음 · 대화 파일로 받아 적기 · 발음 분석 · 교정 리포트 · 연습",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",

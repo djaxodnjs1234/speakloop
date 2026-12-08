@@ -31,7 +31,8 @@
       '<div class="pa-out" data-pa></div>';
     var btn = $('[data-rec]', box), meter = $('[data-meter]', box), ctl = null, sr = null;
     // 발음 정밀 분석(소리 하나하나 + 입 모양)은 내 Mac(스튜디오)이 한다 — 이 Mac 창이나 연결한 기기에서
-    if (!SL.local) $('[data-pa]', box).innerHTML = SL.StudioUI.lock('🔬 발음 정밀 분석 · 입 모양 안내',
+    // 연결해 둔 Mac 이 없는 사람(공개 사이트 · 카카오 계정)에게는 잠금 안내를 보이지 않는다
+    if (!SL.local && SL.Remote.cfg() && SL.mode !== 'account') $('[data-pa]', box).innerHTML = SL.StudioUI.lock('🔬 발음 정밀 분석 · 입 모양 안내',
       '내 Mac의 음소 인식 모델(wav2vec2)이 어느 소리가 틀렸는지 찾고, 고치는 입 모양을 자세히 알려 줘요. Mac에서 SpeakLoop를 켜 두고 이 기기를 연결하면 여기서 바로 돼요.');
     if (!SL.Rec.supported()) { btn.disabled = true; $('[data-lbl]', box).textContent = '이 브라우저는 녹음을 지원하지 않아요'; return; }
 

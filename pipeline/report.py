@@ -4,6 +4,7 @@
   uv run pipeline/report.py --prompt 2026-12-04                  # AI 에게 보낼 글만 출력 (/analyze-lesson 용)
   uv run pipeline/report.py --status                             # AI 프로그램별 설치·로그인 상태 (JSON)
   uv run pipeline/report.py --test codex                         # 짧은 질문으로 연결 확인
+  uv run pipeline/report.py 2026-12-04 --engine api              # Claude API(ANTHROPIC_API_KEY)로 쓰기 — 서비스(카카오 계정)용
 
 AI 가 파일을 직접 쓰지 않는다. 글을 넣고 JSON 을 받아 여기서 검사(validate.check)한 뒤 저장한다.
 검사에 걸리면 오류 목록을 붙여 최대 2번 다시 묻는다. 실패하면 'ERROR: <한국어 안내>' 줄을 찍고 2로 끝난다.
@@ -11,6 +12,8 @@ AI 는 빈 임시 폴더에서 실행해 저장소 파일을 읽지 않는다.
 
 엔진을 더하거나 바꾸면: settings.ENGINE_IDS, 사이트의 '사용한 모델'(#/about)·'내 Mac에 설치하기'(#/install)·
 시작하기 화면, README 표를 함께 고친다.
+'api' 엔진(API)은 스튜디오에서 고르는 엔진이 아니라 서비스 워커(service.py) 전용이다. 구독 계정(claude -p)은 개인용이라
+다른 사람의 수업을 처리하는 서비스에는 쓰지 않는다. 모델을 바꾸면 API 와 사이트의 '사용한 모델'을 함께 고친다.
 """
 from __future__ import annotations
 
@@ -50,6 +53,16 @@ ENGINES: dict[str, dict] = {
     },
 }
 assert tuple(ENGINES) == settings.ENGINE_IDS
+
+# 서비스(카카오 계정) 리포트: Claude API. 구조화 출력(JSON 스키마)으로 형식을 강제하고 validate.check 로 내용(줄 번호 등)을 검사한다.
+API = {"label": "Claude", "model": "Claude Opus 5.5", "id": "claude-opus-5-5", "effort": "medium",
+       # 1M 토큰당 달러 (기록용 어림값): 입력 · 캐시 쓰기 · 캐시 읽기 · 출력
+       "usd": {"input": 4.0, "cache_write": 5.0, "cache_read": 0.2, "output": 20.0}}
+ALL_ENGINES = list(ENGINES) + ["api"]
+
+
+def label(eid: str) -> str:
+    return API["label"] if eid == "api" else ENGINES[eid]["label"]
 
 
 USAGE: list[dict] = []  # 이번 실행에서 AI 를 부른 기록 (Claude 만: 토큰·API 기준 금액)
@@ -93,7 +106,13 @@ def classify(text: str) -> str:
 
 
 def message(eid: str, kind: str, detail: str = "") -> str:
-    name = ENGINES[eid]["label"]
+    name = label(eid)
+    if eid == "api":
+        return {
+            "login": "Claude API 키가 없거나 맞지 않아요 (.env 의 ANTHROPIC_API_KEY).",
+            "limit": "Claude API 사용량 한도에 걸렸어요. 잠시 뒤 다시 시도해 주세요.",
+            "timeout": "Claude API 의 답이 너무 오래 걸렸어요. 다시 시도해 주세요.",
+        }.get(kind, f"Claude API 가 답하지 못했어요. {detail}".strip())
     return {
         "not_installed": f"{name} 프로그램이 이 Mac에 없어요. 시작하기 화면에서 [설치]를 눌러 주세요.",
         "login": f"{name}에 로그인되어 있지 않거나 로그인이 만료됐어요. 시작하기 화면에서 [로그인]을 누른 뒤 '다시 시도'를 눌러 주세요.",
@@ -102,7 +121,81 @@ def message(eid: str, kind: str, detail: str = "") -> str:
     }.get(kind, f"{name}가 답하지 못했어요. {detail}".strip())
 
 
+def schema() -> dict:
+    """analysis.json 형식 (report_prompt.md 와 같게). 줄 번호 범위 · 화자 같은 내용 검사는 validate.check 가 한다."""
+    import patterns
+    line = {"anyOf": [{"type": "integer"}, {"type": "null"}]}
+    strs = {"type": "array", "items": {"type": "string"}}
+
+    def obj(props: dict) -> dict:
+        return {"type": "object", "additionalProperties": False, "required": list(props), "properties": props}
+    return obj({
+        "id": {"type": "string"}, "title": {"type": "string"}, "summary": {"type": "string"}, "topics": strs,
+        "corrections": {"type": "array", "items": obj({
+            "type": {"type": "string", "enum": ["grammar", "vocab", "expression", "pron", "fluency"]},
+            "by": {"type": "string", "enum": ["teacher", "claude"]},
+            "l": {"type": "integer"}, "ref_l": line,
+            "said": {"type": "string"}, "better": {"type": "string"}, "why": {"type": "string"}})},
+        "pronunciation": {"type": "array", "items": obj({
+            "word": {"type": "string"}, "p": {"type": "string", "enum": list(patterns.ALL) + [""]},
+            "by": {"type": "string", "enum": ["teacher", "asr", "model"]},
+            "l": {"type": "integer"}, "note": {"type": "string"}})},
+        "expressions": {"type": "array", "items": obj({"en": {"type": "string"}, "ko": {"type": "string"}, "l": line})},
+        "strengths": strs, "next_focus": strs, "ask_teacher": strs,
+    })
+
+
+def ask_api(messages: list[dict], fmt: dict | None = None, max_tokens: int = 64000):
+    """Claude API 한 번 부르기. 반환: (답 글, 답 content 블록 — 다시 물을 때 그대로 돌려줌)."""
+    import time
+    import anthropic
+    t0 = time.time()
+    if not os.environ.get("ANTHROPIC_API_KEY"):  # 따로 실행할 때: 루트의 .env 에서 (서비스 워커는 이미 읽어 둠)
+        from service import load_env
+        load_env()
+    client = anthropic.Anthropic(max_retries=4)
+    oc: dict = {"effort": API["effort"]}
+    if fmt:
+        oc["format"] = fmt
+    try:
+        # 길게 생각하고 길게 쓰므로 스트리밍(시간 초과 방지). 안전 분류기가 거절하면 서버가 다른 모델로 다시 돌린다(fallbacks).
+        with client.beta.messages.stream(
+            model=API["id"], max_tokens=max_tokens, messages=messages, output_config=oc,
+            cache_control={"type": "ephemeral"},  # 검사에 걸려 다시 물을 때 앞부분(규칙 + 스크립트)을 캐시에서 읽음
+            betas=["server-side-fallback-2026-07-01"], fallbacks="default",
+        ) as stream:
+            msg = stream.get_final_message()
+    except anthropic.AuthenticationError:
+        raise ReportError("login", message("api", "login")) from None
+    except anthropic.PermissionDeniedError as e:
+        raise ReportError("login", message("api", "login", e.message)) from None
+    except anthropic.RateLimitError:
+        raise ReportError("limit", message("api", "limit")) from None
+    except anthropic.APITimeoutError:
+        raise ReportError("timeout", message("api", "timeout")) from None
+    except anthropic.APIStatusError as e:  # 400 · 5xx · 529(과부하 — SDK 가 이미 몇 번 다시 시도함)
+        raise ReportError("failed", message("api", "failed", f"({e.status_code}) {e.message}"[:200])) from None
+    except anthropic.APIConnectionError:
+        raise ReportError("failed", message("api", "failed", "인터넷 연결을 확인해 주세요.")) from None
+    u = msg.usage
+    rec = {"input": u.input_tokens or 0, "cache_write": u.cache_creation_input_tokens or 0,
+           "cache_read": u.cache_read_input_tokens or 0, "output": u.output_tokens or 0, "thinking": 0,
+           "sec": round(time.time() - t0), "model": msg.model}
+    rec["usd"] = round(sum(rec[k] * API["usd"][k] for k in API["usd"]) / 1e6, 4)
+    USAGE.append(rec)
+    if msg.stop_reason == "refusal":
+        raise ReportError("failed", "AI 가 이 수업 글로 리포트 쓰기를 거절했어요. 다른 녹음으로 시도해 주세요.")
+    if msg.stop_reason == "max_tokens":
+        raise ReportError("failed", "리포트가 너무 길어 중간에 끊겼어요. '다시 시도'를 눌러 주세요.")
+    text = "".join(b.text for b in msg.content if b.type == "text")
+    if not text.strip():
+        raise ReportError("failed", message("api", "failed", "빈 답"))
+    return text, msg.content
+
+
 def ask(eid: str, prompt: str, timeout: int = TIMEOUT) -> str:
+    if eid == "api":
+        return ask_api([{"role": "user", "content": prompt}], max_tokens=4000)[0]
     exe = find_bin(eid)
     if not exe:
         raise ReportError("not_installed", message(eid, "not_installed"))
@@ -167,7 +260,7 @@ def usage_summary(lid: str) -> None:
     t = {k: sum(u.get(k) or 0 for u in USAGE) for k in ("input", "cache_write", "cache_read", "output", "thinking", "usd", "sec")}
     tin = t["input"] + t["cache_write"] + t["cache_read"]
     log(f"토큰 사용: 보낸 글 {tin:,} · 받은 글 {t['output']:,}(생각 {t['thinking']:,} 포함) · {len(USAGE)}번 호출 · {t['sec']}초"
-        f" · API 요금으로 치면 약 ${t['usd']:.2f} (구독은 추가 요금 없이 사용량 한도에서 빠짐)")
+        f" · API 요금으로 치면 약 ${t['usd']:.2f}")
     write_json(WORK / lid / "report_usage.json", {"calls": USAGE, "total": t}, pretty=True)
 
 
@@ -188,11 +281,16 @@ def _write_report(lid: str, eid: str) -> dict:
     path = LESSONS / lid / "analysis.json"
     before = path.read_bytes() if path.exists() else None
     base = build_prompt(lid)
-    prompt, name = base, ENGINES[eid]["label"]
+    prompt, name = base, label(eid)
     errs: list[str] = []
+    turns: list[dict] = []  # API: 이전 답과 검사 결과를 대화로 이어 붙여 다시 묻는다 (앞부분은 캐시에서 읽음)
     for n in range(1, TRIES + 1):
         log(f"{name}에게 리포트를 부탁하는 중… ({n}/{TRIES}, 몇 분 걸려요)")
-        text = ask(eid, prompt)
+        if eid == "api":
+            text, content = ask_api([{"role": "user", "content": base}] + turns,
+                                    fmt={"type": "json_schema", "schema": schema()})
+        else:
+            text = ask(eid, prompt)
         obj = None
         try:
             obj = extract_json(text)
@@ -206,6 +304,11 @@ def _write_report(lid: str, eid: str) -> dict:
             log(f"✓ 리포트 완성: 교정 {len(obj['corrections'])} · 발음 {len(obj['pronunciation'])} · 표현 {len(obj['expressions'])}")
             return obj
         log(f"검사에서 문제 {len(errs)}개 → 고쳐 달라고 다시 부탁: {errs[0][:80]}")
+        if eid == "api":
+            turns += [{"role": "assistant", "content": content},
+                      {"role": "user", "content": "## 이전 답의 문제 (검사 결과)\n" + "\n".join("- " + e for e in errs[:40]) +
+                       "\n\n위 문제를 모두 고친 JSON 전체를 다시 출력한다."}]
+            continue
         prev = json.dumps(obj, ensure_ascii=False) if obj is not None else text[:20000]
         prompt = (base + "\n\n## 이전 답의 문제 (검사 결과)\n" + "\n".join("- " + e for e in errs[:40]) +
                   "\n\n## 이전 답\n" + prev + "\n\n위 문제를 모두 고친 JSON 전체를 다시 출력한다.")
@@ -261,10 +364,10 @@ def test(eid: str) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description="교정 리포트 쓰기")
     ap.add_argument("ids", nargs="*")
-    ap.add_argument("--engine", choices=list(ENGINES))
+    ap.add_argument("--engine", choices=ALL_ENGINES)
     ap.add_argument("--prompt", action="store_true", help="AI 에게 보낼 글만 출력")
     ap.add_argument("--status", action="store_true")
-    ap.add_argument("--test", choices=list(ENGINES))
+    ap.add_argument("--test", choices=ALL_ENGINES)
     a = ap.parse_args()
     if a.status:
         print(json.dumps(status(), ensure_ascii=False))
@@ -284,6 +387,7 @@ def main() -> None:
         try:
             write_report(lid, eid)
         except ReportError as e:
+            print("ERROR_KIND: " + e.kind, flush=True)
             print("ERROR: " + str(e), flush=True)
             sys.exit(2)
 

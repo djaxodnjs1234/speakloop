@@ -274,7 +274,7 @@
   };
 
   /* ---------------- #/setup 시작하기 (모델 · 리포트 AI · 내 정보) ---------------- */
-  var LEVELS = ['초급', '초중급', '중급', '중상급'];
+  var LEVELS = ['초급', '초중급', '중급', '중상급', '고급'];
   UI.setupScreen = function (view) {
     var personal = SL.mode === 'personal';
     var head = '<header class="page-h"><a class="icon-btn" href="#/home">←</a><h1>' + (personal ? '🚀 시작하기' : '⚙️ 스튜디오 설정') + '</h1>' +
@@ -328,7 +328,7 @@
         '<section class="card"><h3>③ 내 정보</h3>' +
           '<label class="set-row">목표 <input type="text" maxlength="30" placeholder="예: 어학연수 시작" value="' + esc(s.goal_name) + '" data-s="goal_name"></label>' +
           '<label class="set-row">목표 날짜 <input type="date" value="' + esc(s.goal_date) + '" data-s="goal_date"></label>' +
-          '<label class="set-row">수업 설명 <input type="text" maxlength="40" placeholder="예: 필리핀 선생님과의 화상 수업" value="' + esc(s.lesson_desc) + '" data-s="lesson_desc"></label>' +
+          '<label class="set-row">수업 설명 <input type="text" maxlength="40" placeholder="예: 원어민 선생님과의 화상 수업" value="' + esc(s.lesson_desc) + '" data-s="lesson_desc"></label>' +
           '<label class="set-row">영어 수준 <select data-s="level">' + LEVELS.map(function (l) { return '<option' + (l === s.level ? ' selected' : '') + '>' + l + '</option>'; }).join('') + '</select></label>' +
           '<p class="muted sm">목표 날짜를 넣으면 홈에 D-day가 보여요. 리포트를 쓸 때 AI에게 수준과 수업 설명을 알려 줘요.</p>' +
           '<button class="btn" data-save>저장</button>' +

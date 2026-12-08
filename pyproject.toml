@@ -10,6 +10,7 @@ dependencies = [
   "transformers>=4.45",
   "numpy>=1.26",
   "soundfile>=0.12",
+  "anthropic>=1",
 ]
 
 [tool.uv]

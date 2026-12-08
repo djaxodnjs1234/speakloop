@@ -1,10 +1,10 @@
 <p align="center"><img src="docs/icons/icon-192.png" width="96" alt=""></p>
 
 <h1 align="center">SpeakLoop</h1>
-<p align="center"><b>내 영어 수업 녹음으로 하는 듣기 · 말하기 · 발음 교정</b><br>
+<p align="center"><b>영어 수업 녹음 · 대화 파일로 하는 듣기 · 말하기 · 발음 교정</b><br>
 들어 보고 → 따라 말하고 → 비교하고 → 반복</p>
 
-필리핀 선생님과 한 20분 화상 수업 녹음을 넣으면 다음을 만들어 줍니다.
+영어 수업(화상영어 · 전화영어 · 회화 수업 …) 녹음이나 대화 파일을 넣으면 다음을 만들어 줍니다.
 
 - **수업 다시 듣기**: 선생님과 내 말이 채팅처럼 나뉜 스크립트예요. 문장을 누르면 그 부분부터 재생돼요.
 - **고칠 점 리포트**: 선생님이 고쳐 준 것, 어색한 문법·표현, 발음 문제, 선생님이 쓴 유용한 표현을 정리해요.
@@ -17,7 +17,11 @@
 
 폰과 PC 브라우저에서 모두 쓸 수 있어요. 홈 화면에 추가하면 앱처럼 열려요.
 
-> **다른 사람도 자기 Mac에서 쓸 수 있어요.** Apple 칩 Mac에 명령 한 줄로 설치하면 내 수업 녹음으로 똑같이 써요.
+> **누구나 카카오 로그인으로 써요 (서비스).** 로그인 전에는 사이트에 있는 수업을 **예시**로 둘러보고,
+> 카카오로 로그인하면 내 계정에 예시 수업 1개가 들어가요. 내 녹음(mp3 · m4a …)이나 대화 파일(vtt · srt · txt)을 올리면 내 수업이 돼요.
+> 구조 · 정한 것 · 출시 순서 · 운영은 [notes/launch.md](notes/launch.md)에 있어요.
+>
+> **설치판도 있어요.** Apple 칩 Mac에 명령 한 줄로 설치하면 내 수업 녹음으로 똑같이 써요.
 > 리포트는 각자 가진 Claude 또는 ChatGPT 계정으로 쓰고, 수업은 그 Mac에만 저장돼요. → [아래 '다른 사람이 자기 Mac에서 쓰기'](#다른-사람이-자기-mac에서-쓰기)
 
 ---
@@ -26,11 +30,11 @@
 
 | 탭 | 내용 |
 |---|---|
-| 🏠 홈 | UVic D-day, 오늘의 연습(복습·새 항목), 연속 학습, **내 발음 약점 Top 3**와 수업별 추이, 최근 수업, 다음 수업에서 선생님께 확인할 것 |
+| 🏠 홈 | 목표 D-day(계정 설정), 오늘의 연습(복습·새 항목), 연속 학습, **내 발음 약점 Top 3**와 수업별 추이, 최근 수업, 다음 수업에서 선생님께 확인할 것 |
 | 🎧 수업 | 수업 목록 → **플레이어**에서 스크립트·리포트·발음 탭 |
 | 🔁 연습 | 오늘의 연습(SRS), 최소대립쌍 듣기, 문장 섀도잉, 연습 항목 전체 |
 | 👄 발음 | 한국인에게 흔한 발음 패턴 14가지. 입모양·혀 위치 설명, 최소대립쌍, **내 수업에서 걸린 단어**, 오류율 추이 |
-| 📈 기록 | 수업별 발음 표시율·말 속도(WPM)·발화 비율·um/uh 빈도 차트, 연습 통계, 설정, 내보내기/가져오기(zip 하나: 진도 · 내 녹음, 개인 모드는 수업까지) |
+| 📈 기록 | 내 계정(목표 · 수업 설명 · 수준, 내 데이터 내려받기, 로그아웃, 탈퇴), 수업별 발음 표시율·말 속도(WPM)·발화 비율·um/uh 빈도 차트, 연습 통계, 설정, 내보내기/가져오기(zip 하나: 진도 · 내 녹음, 개인 모드는 수업까지), 개인정보 처리방침 · 이용약관 |
 
 ### 수업 플레이어
 
@@ -86,7 +90,8 @@
 | 받아 적기 | Whisper large-v3-turbo (`mlx-community/whisper-large-v3-turbo`) | Mac (무료, 로컬) |
 | 나/선생님 구분 | pyannote segmentation 3.0 + WeSpeaker ResNet34 (sherpa-onnx) | Mac (무료, 로컬) |
 | 발음 판정 (수업 발음 표시 · 💻 정밀 분석) | wav2vec2 XLSR-53 음소 인식 (`facebook/wav2vec2-xlsr-53-espeak-cv-ft`) + eSpeak NG 발음 사전 | Mac (무료, 로컬) |
-| 교정 리포트 | Claude Opus 5.5 (`claude-opus-5-5`) — 글만 읽고 소리는 듣지 않음 | Claude Code (구독) |
+| 교정 리포트 (서비스 · 카카오 계정) | Claude Opus 5.5 (`claude-opus-5-5`, effort medium, JSON 스키마) — 글만 읽고 소리는 듣지 않음 | Claude API (`report.py --engine api`, 운영자 키) |
+| 교정 리포트 (주인 Mac · 설치판) | Claude Opus 5.5 (`claude-opus-5-5`) | Claude Code (구독) |
 | 교정 리포트 (설치한 사람이 고르면) | ChatGPT · Codex (`codex exec`, 그 계정의 기본 모델) | ChatGPT 계정 |
 | "기계가 알아들었나" | 브라우저 내장 음성인식 (Web Speech API, 크롬은 Google 음성인식) | 폰·PC 브라우저 |
 | 원어민 발음 | 모델 아님: Wikimedia Commons 사람 녹음 (TTS 안 씀) | — |
@@ -106,14 +111,22 @@
 - **기준값은 원어민 낭독 73문장(LibriSpeech)에서 오탐률을 재서 정했어요.** 원어민은 대부분 패턴에서 0~2%만 걸리는 수준이에요(`uv run pipeline/calibrate.py`).
 - 같은 검사를 선생님 말에도 돌려 비교했어요.
   - r/l: 나 21%, 선생님 3%, 원어민 0%로 확실한 약점이에요.
-  - f/v/th: 선생님도 꽤 걸려요(필리핀 영어 특징). 그래서 **발음 기준은 원어민 사람 녹음**으로 잡고, 선생님 음성은 듣기·맥락용으로 써요.
+  - f/v/th: 선생님도 꽤 걸려요(선생님의 영어 억양). 그래서 **발음 기준은 원어민 사람 녹음**으로 잡고, 선생님 음성은 듣기·맥락용으로 써요.
 - 자연스러운 대화의 자동 판정이라 틀릴 수 있어요. 한 단어보다 **여러 번 반복되는 패턴과 추이**를 보세요.
 
 ---
 
 ## 4. 새 수업 추가
 
-### 가장 쉬운 방법: SpeakLoop 메뉴 막대 앱 (💻 내 PC 모드)
+### 서비스: 카카오 로그인 → ＋ 수업 추가 (누구나)
+
+1. 사이트에서 **카카오로 시작하기** → 약관 동의 → 내 계정에 예시 수업이 들어가요.
+2. **＋ 수업 추가**에 녹음(mp3 · m4a · wav …, 50MB · 90분 이하)이나 대화 파일(줌 · 팀즈 · 구글 미트 자막 vtt · srt, 클로바노트 · 카카오톡 대화 내보내기 txt)을 끌어다 놓아요. 파일 이름의 날짜를 읽어요.
+3. 운영자 Mac 의 서비스 워커(`pipeline/service.py`, 스튜디오가 켜 둠)가 처리해요: 받기 → 받아 적기 · 목소리 나누기 → **나 / 상대 확인**(화면에서 ▶로 듣고 답함) → 발음 분석 → 리포트(Claude API) → 저장. 원본 파일은 끝나면 바로 지워요.
+4. 대화 파일은 음성이 없어서 발음 분석 없이 리포트와 따라 말하기만 돼요 (`pipeline/textlesson.py`가 이름 붙은 줄을 읽음).
+- 한도: 한 사람 한 달 4개, 서비스 전체 100개 (`service_config`). 운영 명령은 [notes/launch.md](notes/launch.md#운영).
+
+### 가장 쉬운 방법 (주인 Mac): SpeakLoop 메뉴 막대 앱 (💻 내 PC 모드)
 
 1. 화면 오른쪽 위 **메뉴 막대의 SpeakLoop 아이콘**(파형 모양)이 스튜디오예요. Mac에 로그인하면 자동으로 켜져요.
    - 꺼져 있으면 바탕화면이나 `~/Applications`의 **SpeakLoop**를 더블클릭해요. 터미널 창은 필요 없어요.
@@ -213,8 +226,11 @@ Whisper·음소 모델(약 3GB)은 처음 실행할 때 자동으로 받아요.
   - 일반 `python -m http.server`는 음성 구간 재생(Range 요청)이 안 돼요.
 - **공개 주소**: GitHub Pages(`main` 브랜치 `/docs` 폴더)로 배포해요.
   - 폰 Safari·Chrome에서 열고 **홈 화면에 추가**하세요. https라서 마이크 녹음이 돼요.
-  - `noindex`라 검색에는 안 나오지만, **주소를 아는 사람은 스크립트와 수업 음성을 볼 수 있어요.**
-- **진도 · 내 녹음**: 기기(브라우저)마다 따로 저장돼요(localStorage · IndexedDB). 기록 탭의 **내보내기**가 둘을 zip 하나로 만들고, 다른 기기에서 **가져오기**하면 그대로 옮겨져요. 수업 · 리포트는 사이트에 있어서 옮길 필요가 없어요.
+  - 사이트의 수업(`docs/data`, `docs/media`)은 **누구에게나 보이는 예시**예요. 검색에도 나와요.
+  - 카카오 계정의 수업은 Supabase(서울)에 비공개로 저장되고 본인만 봐요 (RLS, 음성은 서명 주소).
+  - 로그인은 `docs/js/core.js`의 `ACCOUNTS_OPEN`으로 열고 닫아요.
+- **진도**: 카카오로 로그인하면 계정에 저장돼 어느 기기에서나 이어져요. 로그인하지 않으면 기기마다 따로예요.
+- **진도 · 내 녹음 (로그인 없이)**: 기기(브라우저)마다 따로 저장돼요(localStorage · IndexedDB). 기록 탭의 **내보내기**가 둘을 zip 하나로 만들고, 다른 기기에서 **가져오기**하면 그대로 옮겨져요. 수업 · 리포트는 사이트에 있어서 옮길 필요가 없어요.
 - **개인 모드(다른 사람이 설치한 Mac)**: 내보내기 zip에 그 Mac의 수업(받아 적기 · 발음 분석 · 리포트 · 음성)과 내 정보 설정까지 들어가요. 다른 Mac의 스튜디오에서 가져오면 수업까지 옮겨져요(`pipeline/backup.py`, `/api/restore`). 이미 있는 수업 · 녹음은 건너뛰어요.
 
 ---
@@ -226,12 +242,18 @@ pipeline/   process.py(전체 처리) audio · transcribe · diarize · segment 
             dump.py(리포트용 스크립트 출력) validate.py(리포트 검사) calibrate.py(오탐률 점검) serve.py(미리 보기)
             studio.py(내 PC 모드 서버: 업로드·작업 대기열·발음 채점·시작하기 API) scoring.py(연습 녹음 음소 채점)
             remote.py(폰 연결: 바깥 문 8766 · 연결 열쇠 · Tailscale Funnel) sync.py(진도 · 내 녹음 맞추기) backup.py(가져오기의 수업 풀기)
-            report.py(리포트 AI 엔진: Claude·ChatGPT) report_prompt.md(리포트 규칙) settings.py(스튜디오 설정) setup_models.py(모델 받기)
+            report.py(리포트 AI 엔진: Claude·ChatGPT · 서비스용 Claude API) report_prompt.md(리포트 규칙) settings.py(스튜디오 설정) setup_models.py(모델 받기)
+            service.py(서비스 워커: Supabase 작업 처리 · 운영 명령) textlesson.py(대화 파일 → 스크립트)
+supabase/   migrations/(표 · RLS · RPC · 저장소 규칙) config.jsonc(로그인 설정 — 꼭 필요한 것만)
+tests/      sql(마이그레이션) · worker(서비스 워커) · ui(화면, Chrome) — tests/README.md
+notes/      launch.md(서비스 출시: 정한 것 · 순서 · 운영) service-plan.md(지난 계획)
+.env        (git 제외) Supabase 주소 · 비밀 키 · Claude API 키 — .env.example 참고
 mac/        SpeakLoop.swift(메뉴 막대 앱) · build.sh(→ ~/Applications/SpeakLoop.app)
 SpeakLoop 스튜디오.command   터미널 창으로 스튜디오 켜기 (메뉴 막대 앱 대신 쓸 때)
 install.sh  다른 사람의 Mac에 한 줄 설치 (개인 모드: 데이터는 mydata/)
 .claude/commands/   analyze-lesson.md · add-lesson.md
-docs/       웹앱 (빌드 없음) index.html · style.css · app.js · js/(core·voice·recorder·practice·player·studio·backup·remote) · sw.js
+docs/       웹앱 (빌드 없음) index.html · style.css · app.js · js/(core·voice·recorder·practice·player·studio·backup·remote·legal·account) · sw.js
+            vendor/supabase-2.120.0.js (로그인한 사람만 불러옴)
             data/lessons.json(목록) · data/deck.json(연습 항목) · data/patterns.js(발음 패턴 설명)
             data/lessons/<날짜>/ transcript.json · pron.json · analysis.json
             media/<날짜>.m4a
@@ -252,4 +274,5 @@ recordings/ work/ models/ pipeline/profile/   (git 제외: 원본·중간 파일
   - wav2vec2-xlsr-53-espeak-cv-ft (Apache-2.0)
   - pyannote segmentation-3.0 (MIT)
   - WeSpeaker ResNet34 (Apache-2.0)
-- 개인 학습용 프로젝트예요.
+- 개인정보 처리방침 · 이용약관: 사이트의 `#/privacy` · `#/terms` (`docs/js/legal.js`).
+- supabase-js (MIT) — `docs/vendor/`.

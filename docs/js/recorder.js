@@ -29,7 +29,10 @@
       var pad = opts.pad == null ? 0.12 : opts.pad, my = ++token;
       if (SL.Voice) SL.Voice.stop();
       if (SL.Player && SL.Player.pause) SL.Player.pause();
-      return ready(opts.src || 'media/' + lid + '.m4a').then(function (x) {
+      return Promise.resolve(opts.src || SL.data.media(lid)).then(function (src) {
+        if (!src) throw new Error('no audio');
+        return ready(src);
+      }).then(function (x) {
         if (my !== token) return false;
         x.playbackRate = opts.rate || 1;
         try { x.preservesPitch = true; x.webkitPreservesPitch = true; } catch (err) { /* 무시 */ }

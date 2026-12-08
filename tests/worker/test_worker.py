@@ -1,0 +1,196 @@
+"""서비스 워커 시험: 메모리 속 가짜 Supabase + 가짜 Claude API 로 녹음 · 대화 파일 작업을 끝까지 돌린다."""
+import copy
+import json
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "pipeline"))
+import service  # noqa: E402
+
+HERE = Path(tempfile.mkdtemp(prefix="speakloop-worker-"))
+# 가짜 Claude API 를 띄우고 report.py 가 그쪽을 보게 한다 (진짜 API 를 부르지 않음)
+PORT = 8799
+fake = subprocess.Popen([sys.executable, str(Path(__file__).parent / "fake_anthropic.py"), str(PORT), str(HERE / "anthropic.log")])
+import atexit, os  # noqa: E401,E402
+atexit.register(fake.kill)
+os.environ.update(ANTHROPIC_BASE_URL=f"http://127.0.0.1:{PORT}", ANTHROPIC_API_KEY="test-key")
+time.sleep(1)
+fails = 0
+
+
+def ok(c, m):
+    global fails
+    print(("✓ " if c else "✗ ") + m, flush=True)
+    fails += 0 if c else 1
+
+
+class FakeSB(service.Supabase):
+    def __init__(self):
+        self.t = {"jobs": [], "lessons": [], "profiles": []}
+        self.files: dict[tuple[str, str], bytes] = {}
+
+    def rpc(self, fn, args=None):
+        if fn == "claim_job":
+            for j in sorted(self.t["jobs"], key=lambda j: j["updated_at"]):
+                if j["status"] == "queued":
+                    j.update(status="running", claimed_by=args["p_worker"], attempts=j["attempts"] + 1)
+                    return [copy.deepcopy(j)]
+            return []
+        if fn == "release_jobs":
+            return 0
+        if fn == "orphan_files":
+            return []
+        raise KeyError(fn)
+
+    def _match(self, row, q):
+        for k, v in q.items():
+            if k in ("select", "order", "limit"):
+                continue
+            op, val = v.split(".", 1)
+            if op == "eq" and str(row.get(k)) != val:
+                return False
+        return True
+
+    def select(self, table, query):
+        rows = [r for r in self.t[table] if self._match(r, query)]
+        if query.get("select") and query["select"] != "*":
+            rows = [{k: r.get(k) for k in query["select"].split(",")} for r in rows]
+        return copy.deepcopy(rows)
+
+    def update(self, table, match, values):
+        for r in self.t[table]:
+            if all(str(r.get(k)) == str(v) for k, v in match.items()):
+                r.update(copy.deepcopy(values))
+
+    def update_where(self, table, query, values):
+        pass
+
+    def upsert(self, table, row, on_conflict):
+        keys = on_conflict.split(",")
+        for r in self.t[table]:
+            if all(r.get(k) == row.get(k) for k in keys):
+                r.update(copy.deepcopy(row))
+                return
+        self.t[table].append(copy.deepcopy(row))
+
+    def download(self, bucket, path, dest):
+        if (bucket, path) not in self.files:
+            raise service.SupabaseError(404, "not found")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(self.files[(bucket, path)])
+
+    def upload(self, bucket, path, src, ctype):
+        self.files[(bucket, path)] = src.read_bytes()
+
+    def remove(self, bucket, paths):
+        for p in paths:
+            self.files.pop((bucket, p), None)
+
+
+service.SVC = HERE / "svc"
+sb = FakeSB()
+uid = str(uuid.uuid4())
+sb.t["profiles"].append({"id": uid, "settings": {"level": "중급", "lesson_desc": "전화영어 수업"}, "deck": []})
+
+
+def add_job(kind, src: Path, lid):
+    jid = str(uuid.uuid4())
+    path = f"{uid}/{jid}/source{src.suffix}"
+    sb.files[("uploads", path)] = src.read_bytes()
+    j = {"id": jid, "user_id": uid, "lesson_id": lid, "date": lid[:10], "kind": kind, "file_name": src.name,
+         "file_path": path, "file_size": src.stat().st_size, "status": "queued", "step": None, "steps_done": [],
+         "speaker": None, "speaker_answer": None, "error": None, "log": [], "result": None, "attempts": 0,
+         "updated_at": service.now()}
+    sb.t["jobs"].append(j)
+    return j
+
+
+def job(jid):
+    return next(j for j in sb.t["jobs"] if j["id"] == jid)
+
+
+def once():
+    rows = sb.rpc("claim_job", {"p_worker": "test"})
+    assert rows, "no job"
+    service.run_job(sb, rows[0], "test")
+
+
+# ---------------- 1. 대화 파일 ----------------
+txt = HERE / "chat.txt"
+txt.write_text("Teacher: Hi! How was your weekend?\nMe: It was good. I go to the park with my friend yesterday.\n"
+               "Teacher: Oh nice. You went to the park. What did you do there?\nMe: We are walking and eat sandwich together.\n"
+               "Teacher: Sounds fun! Did you take any pictures?\nMe: Yes, I take many picture of the flowers.\n", encoding="utf-8")
+j = add_job("text", txt, "2026-12-08-t1a")
+once()
+ok(job(j["id"])["status"] == "need_speaker", f"대화 파일: 나/상대 확인 대기 ({job(j['id'])['status']} {job(j['id'])['error']})")
+sp = job(j["id"])["speaker"]
+ok(sp["kind"] == "text" and sp["guess"] == "Me" and {n["name"] for n in sp["names"]} == {"Me", "Teacher"}, f"이름 후보 {sp['guess']}")
+job(j["id"]).update(status="queued", speaker_answer="Me")
+once()
+jj = job(j["id"])
+ok(jj["status"] == "done", f"대화 파일 완료 ({jj['status']} {jj['error']} {jj['log'][-3:]})")
+les = [l for l in sb.t["lessons"] if l["id"] == "2026-12-08-t1a"]
+ok(len(les) == 1 and les[0]["kind"] == "text" and les[0]["audio_path"] is None and les[0]["pron"] is None, "대화 수업 저장")
+if les:
+    an = les[0]["analysis"]
+    ok(an and an["corrections"][0]["l"] in [l["i"] for l in les[0]["transcript"]["lines"] if l["sp"] == "me"],
+       "검사에 걸린 첫 답 → 다시 물어 고친 리포트 저장")
+    ok(les[0]["summary"]["kind"] == "text" and les[0]["summary"]["analyzed"], "목록 요약")
+ok(("uploads", jj["file_path"]) not in sb.files, "원본 파일 지움")
+ok(any(i["id"].startswith("c:2026-12-08-t1a:") and i["mine"] is None for i in sb.t["profiles"][0]["deck"]), "덱에 교정 문장 (음성 클립 없음)")
+ok(jj["result"]["usage"] and jj["result"]["usage"]["cache_read"] == 9000, f"토큰 사용 기록 {jj['result']['usage']}")
+ok(not (service.SVC / j["id"]).exists(), "작업 폴더 지움")
+
+reqs = [json.loads(l) for l in (HERE / "anthropic.log").read_text().splitlines()]
+b0 = reqs[0]["body"]
+ok(b0["model"] == "claude-opus-5-5" and b0["output_config"]["effort"] == "medium" and b0["output_config"]["format"]["type"] == "json_schema",
+   "API 요청: 모델 · effort · JSON 스키마")
+ok(b0.get("fallbacks") == "default" and "server-side-fallback-2026-07-01" in reqs[0]["headers"].get("anthropic-beta", ""), "API 요청: 거절 시 폴백")
+ok(b0.get("cache_control") == {"type": "ephemeral"} and b0.get("stream") is True, "API 요청: 캐시 · 스트리밍")
+ok(len(reqs[1]["body"]["messages"]) == 3 and reqs[1]["body"]["messages"][1]["role"] == "assistant", "다시 물을 때 이전 답을 대화로 이어 붙임")
+ok("전화영어 수업" in b0["messages"][0]["content"] and "중급" in b0["messages"][0]["content"], "그 사람의 설정이 학습자 소개에 들어감")
+ok("text_only" in b0["messages"][0]["content"], "대화 파일 안내가 프롬프트에 들어감")
+
+# ---------------- 2. 잘못된 대화 파일 ----------------
+bad = HERE / "bad.txt"
+bad.write_text("no speakers here\njust text\n", encoding="utf-8")
+j2 = add_job("text", bad, "2026-12-08-b2b")
+once()
+ok(job(j2["id"])["status"] == "error" and "2명" in job(j2["id"])["error"], f"이름 없는 대화 → 안내 ({job(j2['id'])['error']})")
+
+# ---------------- 3. 녹음 ----------------
+if "--no-audio" not in sys.argv:
+    clip = HERE / "clip.mp3"  # 예시 수업 음성의 2분 30초
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", "60", "-t", "150", "-i", str(ROOT / "docs/media/2026-11-20.m4a"),
+                    "-ac", "1", "-b:a", "96k", str(clip)], check=True)
+    j3 = add_job("audio", clip, "2026-12-08-a3c")
+    once()
+    jj = job(j3["id"])
+    ok(jj["status"] == "need_speaker" and jj["speaker"]["kind"] == "audio", f"녹음: 나/상대 확인 대기 ({jj['status']} {jj['error']} {jj['log'][-4:]})")
+    if jj["status"] == "need_speaker":
+        s = jj["speaker"]
+        ok(len(s["me"]) >= 1 and len(s["t"]) >= 1 and ("media", s["media"]) in sb.files, f"확인용 문장 · 재생용 음성 올림 {s['media']}")
+        print("   나:", [x["text"][:50] for x in s["me"]])
+        print("   상대:", [x["text"][:50] for x in s["t"]])
+        me_before = [l["text"] for l in json.loads((service.SVC / j3["id"] / "data/lessons/2026-12-08-a3c/transcript.json").read_text())["lines"] if l["sp"] == "me"][:2]
+        jj.update(status="queued", speaker_answer="swap")
+        once()
+        jj = job(j3["id"])
+        ok(jj["status"] == "done", f"녹음 완료 ({jj['status']} {jj['error']} {jj['log'][-4:]})")
+        les = [l for l in sb.t["lessons"] if l["id"] == "2026-12-08-a3c"]
+        if les:
+            L = les[0]
+            me_after = [l["text"] for l in L["transcript"]["lines"] if l["sp"] == "t"][:2]
+            ok(me_before[:1] == me_after[:1] or bool(set(me_before) & set(me_after)), "'반대예요' → 나/상대가 바뀜")
+            ok(L["audio_path"] == f"{uid}/2026-12-08-a3c.m4a" and L["pron"] and "flags" in L["pron"], "녹음 수업 저장 (음성 경로 · 발음 분석)")
+            ok(L["transcript"]["date"] == "2026-12-08" and L["transcript"]["audio"] is None, "날짜 · 음성 주소는 화면이 정함")
+        ok(not (service.SVC / j3["id"]).exists(), "작업 폴더 지움")
+        ok(not (ROOT / "pipeline/profile/me.npy").stat().st_mtime > __import__("time").time() - 600, "주인 목소리 프로필은 건드리지 않음")
+
+print(f"\n{'실패 ' + str(fails) + '개' if fails else '모두 통과'}")
+sys.exit(1 if fails else 0)

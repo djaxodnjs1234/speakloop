@@ -15,6 +15,7 @@ from common import LESSONS, read_json  # noqa: E402
 WARN_TEXT = {
     "me_quiet": "내 마이크 소리가 거의 녹음되지 않음 → 듣기용 수업. 교정은 녹음된 부분에서만 몇 개, 선생님 표현·섀도잉 위주",
     "me_soft": "내 목소리가 작게 녹음됨 → 내 말 전사가 엉뚱할 수 있음. 말이 되는 줄만 교정, 깨진 줄은 발음 오류로 단정하지 말 것",
+    "text_only": "녹음이 아니라 대화 파일(글)로 올린 수업 → 소리가 없으니 pronunciation 은 [] 로 두고 발음·말 속도 이야기는 하지 않음. 시간(mm:ss)은 무시",
 }
 
 
@@ -29,8 +30,11 @@ def render(lid: str, pron_only: bool = False) -> str:
         if k not in flags or f["c"] == "high":
             flags[k] = f
     st = tr["stats"]
-    print(f"# 수업 {lid} · {tr['duration'] / 60:.0f}분 · 줄 {len(tr['lines'])}개 · 내 발화 {st['me_ratio']:.0%} · "
-          f"내 WPM {st['me']['wpm']} / 선생님 {st['t']['wpm']} · 필러 {st['me']['fillers']}개 · 긴 멈춤 {st['me']['pauses']}번")
+    if tr.get("kind") == "text":
+        print(f"# 대화 파일로 올린 수업 {lid} · 줄 {len(tr['lines'])}개 · 내 말 비율(단어) {st['me_ratio']:.0%} · 필러 {st['me']['fillers']}개")
+    else:
+        print(f"# 수업 {lid} · {tr['duration'] / 60:.0f}분 · 줄 {len(tr['lines'])}개 · 내 발화 {st['me_ratio']:.0%} · "
+              f"내 WPM {st['me']['wpm']} / 선생님 {st['t']['wpm']} · 필러 {st['me']['fillers']}개 · 긴 멈춤 {st['me']['pauses']}번")
     for w in tr.get("warn") or []:
         print(f"# ⚠️ 녹음 상태 {w}: {WARN_TEXT.get(w, '')}")
     if not pron_only:

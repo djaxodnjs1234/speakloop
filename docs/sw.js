@@ -2,11 +2,12 @@
    서비스 워커 — 앱 화면·데이터를 저장해 두고 오프라인에서도 열리게 함
    새 수업을 올리면 /add-lesson 이 VERSION 을 자동으로 올림.
    수업 음성(media/*.m4a)은 건드리지 않음 (iOS 사파리 Range 요청 재생 문제 방지)
+   카카오 계정 데이터(Supabase)는 다른 출처라 건드리지 않음 — 저장해 두지 않는다
    ========================================================= */
-var VERSION = 'speakloop-v1.4.0-20261206';
+var VERSION = 'speakloop-v2.0.0-20261208';
 var AUDIO_CACHE = 'speakloop-audio-v1';
 var SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.json', 'data/patterns.js',
-  'js/core.js', 'js/voice.js', 'js/recorder.js', 'js/practice.js', 'js/player.js', 'js/studio.js', 'js/backup.js', 'js/remote.js',
+  'js/core.js', 'js/voice.js', 'js/recorder.js', 'js/practice.js', 'js/player.js', 'js/studio.js', 'js/backup.js', 'js/remote.js', 'js/legal.js', 'js/account.js',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', function (e) {

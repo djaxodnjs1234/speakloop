@@ -164,7 +164,7 @@ def process(lid: str, src: Path | None, args) -> None:
         log(f"{lid}: ⚠️ 내 목소리가 작게 녹음됨 (음량 비 {st['level_ratio']}) — 내 말 전사가 부정확할 수 있음")
     out = lesson_dir(lid)
     write_json(out / "transcript.json", {
-        "id": lid, "date": lid, "duration": a["duration"], "audio": f"media/{lid}.m4a",
+        "id": lid, "date": lid[:10], "kind": "audio", "duration": a["duration"], "audio": f"media/{lid}.m4a",
         "asr": tr["model"], "me_how": how, "warn": warn, "stats": st, "lines": lines,
     })
     log(f"{lid}: 줄 {len(lines)}개 (나 {st['me']['lines']}, 선생님 {st['t']['lines']}), "
