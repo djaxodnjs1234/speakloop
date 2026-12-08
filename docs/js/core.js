@@ -8,15 +8,15 @@ window.SL = window.SL || {};
   'use strict';
 
   var CONFIG = SL.CONFIG = {
-    APP_VERSION: '2.0.1',
+    APP_VERSION: '2.1.0',
     PROGRAM_START: '',               // 목표일 (D-day). 계정 · 스튜디오 설정값으로 바뀐다 (비우면 D-day 숨김)
     PROGRAM_NAME: '',
     LESSON_DESC: '예시 수업',         // 로그인 전(공개 사이트)에 보이는 수업은 사용법을 보여 주는 예시
-    /* 서비스(카카오 로그인 계정) — Supabase 프로젝트의 주소와 공개(publishable) 키. 비우면 로그인 버튼을 숨긴다.
+    /* 서비스(로그인 계정: 카카오 · Google) — Supabase 프로젝트의 주소와 공개(publishable) 키. 비우면 로그인 버튼을 숨긴다.
        공개 키는 화면에 들어가도 되는 값이다 (권한은 RLS · RPC 가 막음). secret key 는 절대 여기에 넣지 않는다. */
     SUPABASE_URL: 'https://szprsepdkieqcwhjopxe.supabase.co',
     SUPABASE_KEY: 'sb_publishable_D3-F-iXihmRLjlhuAMR-VQ_gJuuqJqN',
-    ACCOUNTS_OPEN: false,            // 카카오 로그인을 여나 — 카카오 앱 · 리포트 AI 키를 준비한 뒤 true (notes/launch.md)
+    ACCOUNTS_OPEN: true,             // 로그인 버튼(카카오 · Google)을 여나. 새 수업 받기는 따로: service.py open/close (notes/launch.md)
     AUTH_KEY: 'speakloop.auth',      // 로그인 세션을 저장하는 localStorage 키
     OPERATOR: 'SpeakLoop 운영자',                    // 운영자(개인정보 보호책임자) 이름 — 개인정보 처리방침 · 약관에 나옴
     CONTACT: 'maesil.app@gmail.com',                     // 문의 연락처 (이메일 등)
@@ -183,7 +183,7 @@ window.SL = window.SL || {};
     media: function (lid) { return 'media/' + lid + '.m4a'; },  // 수업 음성 주소 (계정 모드에서는 서명 URL 약속으로 바뀜)
     reset: function () { cache = {}; }  // 스튜디오에서 새 수업을 추가한 뒤 다시 읽기
   };
-  /* 카카오 로그인 세션이 이 브라우저에 있나 (또는 로그인하고 막 돌아왔나) — 있으면 account.js 가 계정 모드로 연다 */
+  /* 로그인 세션(카카오 · Google)이 이 브라우저에 있나 (또는 로그인하고 막 돌아왔나) — 있으면 account.js 가 계정 모드로 연다 */
   SL.hasAccountSession = function () {
     if (!CONFIG.SUPABASE_URL || !CONFIG.ACCOUNTS_OPEN) return false;
     if (/[?&](code|error)=/.test(location.search)) return true;
@@ -193,7 +193,7 @@ window.SL = window.SL || {};
   /* ---------- 내 PC 모드 (SpeakLoop 스튜디오) ----------
      Mac에서 pipeline/studio.py 로 연 창(localhost)에서만 업로드·발음 정밀 분석을 켠다.
      공개 사이트(GitHub Pages)와 폰에서는 같은 화면을 '내 PC에서만'으로 잠가 보여 준다.
-     SL.mode: 'public'(공개 사이트 · 예시 수업) | 'account'(카카오 로그인 — 내 계정의 수업, account.js)
+     SL.mode: 'public'(공개 사이트 · 예시 수업) | 'account'(로그인 — 내 계정의 수업, account.js)
               | 'owner'(사이트 주인의 Mac) | 'personal'(다른 사람이 설치한 Mac — 수업은 그 Mac에만) */
   SL.local = false;
   SL.mode = 'public';
@@ -242,7 +242,7 @@ window.SL = window.SL || {};
     });
   };
   SL.localReady = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? SL.pingStudio('', null, 3000) : Promise.resolve(null))
-    // 카카오 계정으로 로그인한 브라우저는 계정 모드가 우선 (폰 연결은 로그아웃하면 다시 쓰임)
+    // 로그인한 브라우저는 계정 모드가 우선 (폰 연결은 로그아웃하면 다시 쓰임)
     .then(function (j) { if (j) useStudio(j, '', null); else if (!SL.hasAccountSession()) return SL.connect(); })
     .then(function () {
       document.documentElement.classList.toggle('pc-mode', SL.local);

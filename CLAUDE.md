@@ -1,6 +1,7 @@
 # SpeakLoop — Claude Code 작업 메모
 
-영어 수업 녹음 · 대화 파일을 올리면 받아 적기 · 발음 분석 · 교정 리포트 · 연습을 만들어 주는 서비스 (카카오 로그인). 사용자는 한국인 성인 학습자.
+영어 수업 녹음 · 대화 파일을 올리면 받아 적기 · 발음 분석 · 교정 리포트 · 연습을 만들어 주는 서비스 (카카오 · Google 로그인). 사용자는 한국인 성인 학습자.
+로그인 전 = 미리 보기(예시 수업 · 사용법 `#/guide`) → 로그인(`#/login`) → 내 계정.
 주인(이 Mac)은 원어민 선생님과 20분 화상 수업을 녹음하고, 2027-01-04 시작하는 캐나다 어학연수를 준비 중이다 — 주인의 수업(`docs/data`)이 공개 사이트의 예시다.
 UI 문구에 특정 나라 선생님 · 주인의 개인 정보를 넣지 않는다. 답변과 UI 문구는 한국어로 쓴다.
 
@@ -29,15 +30,18 @@ UI 문구에 특정 나라 선생님 · 주인의 개인 정보를 넣지 않는
   - 경로는 `common.py`의 `DATA`·`LESSONS`·`MEDIA`·`WORK`·`RECS`·`PROFILE`·`SETTINGS`만 쓴다. `docs/data`를 코드에 직접 적지 않는다.
   - 환경 변수 `SPEAKLOOP_HOME`이 있으면 `MODE='service'`: 모든 경로가 그 폴더 안 (서비스 워커가 작업마다 따로 씀).
   - 프런트는 `SL.mode`('public'|'owner'|'personal')와 `SL.studio.settings`(D-day·수업 설명·리포트 AI)를 쓴다.
-- **서비스 (카카오 계정)** — 정한 것 · 출시 순서 · 운영은 `notes/launch.md`.
-  - Supabase(서울, ref `szprsepdkieqcwhjopxe`): `supabase/migrations/*.sql`(표 · RLS · RPC · 저장소 규칙), `supabase/config.jsonc`(로그인 설정, 꼭 필요한 것만 — 올리기 전에 `supabase config diff`). 카카오 키는 대시보드에서.
-  - 화면: `docs/js/account.js`(`SL.Account` 로그인 · 세션 · 계정 데이터로 `SL.data` 바꿔 끼우기 · 진도 저장, `SL.AccountUI` 동의 #/start · 올리기 #/add · 내 계정 카드 · 수업 지우기), `docs/js/legal.js`(#/privacy · #/terms).
+- **서비스 (로그인 계정: 카카오 · Google)** — 정한 것 · 출시 순서 · 운영은 `notes/launch.md`.
+  - Supabase(서울, ref `szprsepdkieqcwhjopxe`): `supabase/migrations/*.sql`(표 · RLS · RPC · 저장소 규칙), `supabase/config.jsonc`(로그인 설정, 꼭 필요한 것만 — 올리기 전에 `set -a; source .env; set +a; supabase config diff`). 로그인 열쇠는 `.env` 에서 `env()` 로 읽는다.
+  - 화면: `docs/js/account.js`(`SL.Account` 로그인 · 켜진 로그인 방법 `providers()` · 세션 · 계정 데이터로 `SL.data` 바꿔 끼우기 · 진도 저장, `SL.AccountUI` 로그인 #/login · 동의 #/start · 올리기 #/add(리포트 모델 `MODELS`) · 내 계정 카드 · 수업 지우기 · 미리 보기 막대), `docs/js/legal.js`(#/privacy · #/terms), 사용법 `guide()`(app.js #/guide).
     - `SL.mode='account'`. 화면은 표를 읽기만 하고 쓰기는 모두 RPC. 수업 음성은 `SL.data.media(lid)`(약속)로 받는다 — `'media/'+lid`를 직접 적지 않는다.
     - 설정: `docs/js/core.js`의 `SUPABASE_URL` · `SUPABASE_KEY`(공개 키) · `ACCOUNTS_OPEN`(로그인 열기) · `OPERATOR` · `CONTACT`. secret key 는 절대 화면에 넣지 않는다.
   - 워커: `pipeline/service.py` — 스튜디오가 켜질 때 `.env`(git 제외)에 설정이 있으면 같이 돈다. 작업마다 `work/svc/<작업>`을 `SPEAKLOOP_HOME`으로. 목소리 프로필은 저장하지 않고 수업마다 나/상대를 묻는다. 대화 파일은 `textlesson.py`.
-  - 리포트는 `report.py --engine api`(Claude API, `API` 설정: `claude-opus-5-5`, effort medium, JSON 스키마). 'api'는 스튜디오에서 고르는 엔진(`ENGINES`)이 아니다.
+  - 리포트는 `report.py --engine api --model haiku|sonnet|opus`(Claude API, `API_MODELS`, 기본 sonnet, effort medium, JSON 스키마). 올리는 사람이 고르고 `jobs.model` → 워커가 넘긴다. 'api'는 스튜디오에서 고르는 엔진(`ENGINES`)이 아니다.
+    - 서비스 리포트에 운영자의 구독(`claude -p`)을 쓰지 않는다 (Anthropic 약관: 다른 사용자를 위한 요청은 API 키로). 주인 수업은 구독 그대로.
+    - 모델을 바꾸면 `API_MODELS` · account.js `MODELS` · `jobs.model` check · about() · README · launch.md 비용을 같이.
   - 약관을 바꾸면 `legal.js`의 `EFFECTIVE`와 `service_config.terms_version`을 같이 올린다(다시 동의 받음).
-  - 시험: `tests/README.md` (sql · worker · ui). 돈이 드는 호출을 하지 않는다. DB 구조를 바꾸면 `tests/sql`을 돌린다.
+  - 새 수업 받기 스위치: `service.py open` / `close` (`service_config.open`).
+  - 시험: `tests/README.md` (sql · worker · ui · live). 돈이 드는 호출을 하지 않는다. DB 구조를 바꾸면 `tests/sql`을 돌린다.
 - **리포트 AI** (`pipeline/report.py`): 고른 엔진(`claude -p` / `codex exec`)에 `report_prompt.md` 규칙 + `dump.render()`를 stdin으로 주고 JSON을 받아 `validate.check()` → 틀리면 2번 다시 묻는다. 빈 임시 폴더에서 실행.
   - 엔진을 더하거나 바꾸면 `settings.ENGINE_IDS`, 사이트의 `about()`·`install()`(#/about, #/install), 시작하기 화면 문구, README 표를 함께 고친다.
 - 발음 패턴 id는 두 곳에 있고 서로 같아야 한다.

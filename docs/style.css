@@ -433,15 +433,51 @@ h3 .chk { margin-left: 4px; }
 .mic-steps { margin: 6px 0; padding-left: 22px; line-height: 1.6; }
 .mic-steps li + li { margin-top: 4px; }
 
-/* ---------- 카카오 계정 (account.js) ---------- */
+/* ---------- 로그인 계정: 카카오 · Google (account.js) ---------- */
+.login-btns { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 4px; }
+.login-btns .btn[hidden] { display: none; }
+.login-btns.big .btn { width: 100%; padding: 14px 20px; font-size: 1.02rem; border-radius: 14px; }
 .btn.kakao { background: #fee500; border-color: #fee500; color: rgba(0,0,0,.85); }
 .btn.kakao:active { background: #f5dc00; }
-.btn.kakao.big { width: 100%; }
 .kakao-ico { width: 18px; height: 18px; fill: currentColor; flex: none; }
-.kakao-badge { display: inline-block; font-size: .72rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: #fee500; color: rgba(0,0,0,.85); vertical-align: middle; }
+/* Google 버튼: 흰 바탕 + 회색 테두리 + 색 G (Google 로그인 버튼 안내), 어두운 화면에서는 어두운 판 */
+.btn.google { background: #fff; border-color: #747775; color: #1f1f1f; }
+.btn.google:active { background: #f2f2f2; }
+@media (prefers-color-scheme: dark) { .btn.google { background: #131314; border-color: #8e918f; color: #e3e3e3; } .btn.google:active { background: #1f1f20; } }
+.google-ico { width: 18px; height: 18px; flex: none; }
+.prov-badge { display: inline-block; font-size: .72rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; vertical-align: middle; }
+.prov-badge.kakao { background: #fee500; color: rgba(0,0,0,.85); }
+.prov-badge.google { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); }
 .demo-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--brand-soft); border-radius: 12px; padding: 10px 14px; margin: 0 0 14px; font-size: .88rem; }
 .demo-bar > span { flex: 1 1 220px; }
+.demo-bar .demo-acts { flex: 0 0 auto; display: flex; gap: 6px; }
+.login-gets li { padding: 4px 0; line-height: 1.5; }
+.cta-card { margin-top: 18px; border: 1px dashed var(--brand); }
+.cta-card h3 { margin-top: 0; }
+.model-pick { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px 4px; margin: 10px 0; }
+.model-pick legend { font-weight: 700; font-size: .9rem; padding: 0 4px; }
+.model-pick legend a { font-weight: 400; margin-left: 6px; }
+.rm-opts { display: flex; gap: 6px; flex-wrap: wrap; }
+.rm-opt { flex: 1 1 90px; position: relative; }
+.rm-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.rm-opt span { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 6px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; text-align: center; font-size: .88rem; }
+.rm-opt small { color: var(--text-2); font-size: .72rem; }
+.rm-opt input:checked + span { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 0 0 1px var(--brand) inset; }
+.rm-opt input:focus-visible + span { outline: 2px solid var(--brand); outline-offset: 2px; }
+.model-pick p { margin: 6px 0 4px; }
+/* #/guide 사용법 */
+.guide-steps { list-style: none; padding: 0; margin: 0; counter-reset: g; }
+.guide-steps > li { counter-increment: g; position: relative; padding: 12px 0 12px 44px; border-bottom: 1px solid var(--line); }
+.guide-steps > li:last-child { border-bottom: 0; }
+.guide-steps > li::before { content: counter(g); position: absolute; left: 0; top: 12px; width: 30px; height: 30px; border-radius: 50%; background: var(--brand); color: var(--brand-ink); display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.guide-steps h3 { margin: 2px 0 4px; font-size: 1rem; }
+.guide-steps p { margin: 0 0 6px; line-height: 1.55; }
+.guide-steps .btn { margin-top: 2px; }
+.guide-faq dt { font-weight: 700; margin-top: 10px; }
+.guide-faq dd { margin: 2px 0 0; color: var(--text-2); line-height: 1.55; }
 .wl-cta { margin: 12px 0 4px; }
+.wl-cta .wl-guide { width: 100%; }
+.report-by { margin-top: 18px; }
 .wl-cta p { margin-top: 6px; }
 .sample-tag { display: inline-block; font-size: .7rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--amber-soft); color: var(--amber); vertical-align: 2px; }
 .consent .cs-all { display: flex; gap: 8px; align-items: center; padding: 4px 0 12px; border-bottom: 1px solid var(--line); margin-bottom: 8px; font-size: 1.02rem; }

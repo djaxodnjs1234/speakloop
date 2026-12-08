@@ -360,6 +360,7 @@
     if (an.strengths && an.strengths.length) h += '<h3>👍 잘한 점</h3><ul class="plain">' + an.strengths.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>';
     if (an.next_focus && an.next_focus.length) h += '<h3>🎯 다음 수업에서 집중할 것</h3><ul class="plain">' + an.next_focus.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>';
     if (an.ask_teacher && an.ask_teacher.length) h += '<h3>🙋 선생님께 확인할 것</h3><ul class="plain ask">' + an.ask_teacher.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>';
+    if (an.model) h += '<p class="muted sm report-by">🤖 ' + esc(an.model) + '가 쓴 리포트예요. AI가 자동으로 써서 틀릴 수 있어요.</p>';   // 계정 수업: 올릴 때 고른 모델
     el.innerHTML = h;
     $$('[data-corr]', el).forEach(function (d) {
       d.onclick = function (e) {

@@ -17,8 +17,8 @@
 
 폰과 PC 브라우저에서 모두 쓸 수 있어요. 홈 화면에 추가하면 앱처럼 열려요.
 
-> **누구나 카카오 로그인으로 써요 (서비스).** 로그인 전에는 사이트에 있는 수업을 **예시**로 둘러보고,
-> 카카오로 로그인하면 내 계정에 예시 수업 1개가 들어가요. 내 녹음(mp3 · m4a …)이나 대화 파일(vtt · srt · txt)을 올리면 내 수업이 돼요.
+> **누구나 카카오 · Google 로그인으로 써요 (서비스).** 로그인 전에는 **미리 보기**예요: 사이트에 있는 수업을 예시로 둘러보고 **사용법**(`#/guide`)을 봐요.
+> 로그인하면 내 계정에 예시 수업 1개가 들어가요. 내 녹음(mp3 · m4a …)이나 대화 파일(vtt · srt · txt)을 올리고 리포트 AI(빠르게 · 균형 · 꼼꼼하게)를 고르면 내 수업이 돼요.
 > 구조 · 정한 것 · 출시 순서 · 운영은 [notes/launch.md](notes/launch.md)에 있어요.
 >
 > **설치판도 있어요.** Apple 칩 Mac에 명령 한 줄로 설치하면 내 수업 녹음으로 똑같이 써요.
@@ -90,7 +90,7 @@
 | 받아 적기 | Whisper large-v3-turbo (`mlx-community/whisper-large-v3-turbo`) | Mac (무료, 로컬) |
 | 나/선생님 구분 | pyannote segmentation 3.0 + WeSpeaker ResNet34 (sherpa-onnx) | Mac (무료, 로컬) |
 | 발음 판정 (수업 발음 표시 · 💻 정밀 분석) | wav2vec2 XLSR-53 음소 인식 (`facebook/wav2vec2-xlsr-53-espeak-cv-ft`) + eSpeak NG 발음 사전 | Mac (무료, 로컬) |
-| 교정 리포트 (서비스 · 카카오 계정) | Claude Opus 5.5 (`claude-opus-5-5`, effort medium, JSON 스키마) — 글만 읽고 소리는 듣지 않음 | Claude API (`report.py --engine api`, 운영자 키) |
+| 교정 리포트 (서비스 · 로그인 계정) | 올릴 때 고름: Claude Haiku 5.5 (`claude-haiku-5-5`, 빠르게) · Sonnet 5.5 (`claude-sonnet-5-5`, 균형 · 기본) · Opus 5.5 (`claude-opus-5-5`, 꼼꼼하게) — effort medium, JSON 스키마, 글만 읽고 소리는 듣지 않음 | Claude API (`report.py --engine api --model …`, 운영자 키) |
 | 교정 리포트 (주인 Mac · 설치판) | Claude Opus 5.5 (`claude-opus-5-5`) | Claude Code (구독) |
 | 교정 리포트 (설치한 사람이 고르면) | ChatGPT · Codex (`codex exec`, 그 계정의 기본 모델) | ChatGPT 계정 |
 | "기계가 알아들었나" | 브라우저 내장 음성인식 (Web Speech API, 크롬은 Google 음성인식) | 폰·PC 브라우저 |
@@ -118,13 +118,13 @@
 
 ## 4. 새 수업 추가
 
-### 서비스: 카카오 로그인 → ＋ 수업 추가 (누구나)
+### 서비스: 미리 보기 → 로그인(카카오 · Google) → ＋ 수업 추가 (누구나)
 
-1. 사이트에서 **카카오로 시작하기** → 약관 동의 → 내 계정에 예시 수업이 들어가요.
-2. **＋ 수업 추가**에 녹음(mp3 · m4a · wav …, 50MB · 90분 이하)이나 대화 파일(줌 · 팀즈 · 구글 미트 자막 vtt · srt, 클로바노트 · 카카오톡 대화 내보내기 txt)을 끌어다 놓아요. 파일 이름의 날짜를 읽어요.
+1. 사이트에서 예시 수업과 **사용법**을 둘러본 뒤 **로그인**(카카오 · Google) → 약관 동의 → 내 계정에 예시 수업이 들어가요.
+2. **＋ 수업 추가**에서 리포트 AI(빠르게 Haiku · 균형 Sonnet · 꼼꼼하게 Opus)를 고르고, 녹음(mp3 · m4a · wav …, 50MB · 90분 이하)이나 대화 파일(줌 · 팀즈 · 구글 미트 자막 vtt · srt, 클로바노트 · 카카오톡 대화 내보내기 txt)을 끌어다 놓아요. 파일 이름의 날짜를 읽어요.
 3. 운영자 Mac 의 서비스 워커(`pipeline/service.py`, 스튜디오가 켜 둠)가 처리해요: 받기 → 받아 적기 · 목소리 나누기 → **나 / 상대 확인**(화면에서 ▶로 듣고 답함) → 발음 분석 → 리포트(Claude API) → 저장. 원본 파일은 끝나면 바로 지워요.
 4. 대화 파일은 음성이 없어서 발음 분석 없이 리포트와 따라 말하기만 돼요 (`pipeline/textlesson.py`가 이름 붙은 줄을 읽음).
-- 한도: 한 사람 한 달 4개, 서비스 전체 100개 (`service_config`). 운영 명령은 [notes/launch.md](notes/launch.md#운영).
+- 한도: 한 사람 한 달 4개, 서비스 전체 100개 (`service_config`). 새 수업 받기는 `service.py open` / `close`. 운영 명령은 [notes/launch.md](notes/launch.md#운영).
 
 ### 가장 쉬운 방법 (주인 Mac): SpeakLoop 메뉴 막대 앱 (💻 내 PC 모드)
 
@@ -227,9 +227,9 @@ Whisper·음소 모델(약 3GB)은 처음 실행할 때 자동으로 받아요.
 - **공개 주소**: GitHub Pages(`main` 브랜치 `/docs` 폴더)로 배포해요.
   - 폰 Safari·Chrome에서 열고 **홈 화면에 추가**하세요. https라서 마이크 녹음이 돼요.
   - 사이트의 수업(`docs/data`, `docs/media`)은 **누구에게나 보이는 예시**예요. 검색에도 나와요.
-  - 카카오 계정의 수업은 Supabase(서울)에 비공개로 저장되고 본인만 봐요 (RLS, 음성은 서명 주소).
-  - 로그인은 `docs/js/core.js`의 `ACCOUNTS_OPEN`으로 열고 닫아요.
-- **진도**: 카카오로 로그인하면 계정에 저장돼 어느 기기에서나 이어져요. 로그인하지 않으면 기기마다 따로예요.
+  - 로그인한 계정의 수업은 Supabase(서울)에 비공개로 저장되고 본인만 봐요 (RLS, 음성은 서명 주소).
+  - 로그인은 `docs/js/core.js`의 `ACCOUNTS_OPEN`으로 열고 닫아요. 버튼은 Supabase 에서 켜진 로그인 방법(카카오 · Google)만 보여요.
+- **진도**: 로그인하면 계정에 저장돼 어느 기기에서나 이어져요. 로그인하지 않으면 기기마다 따로예요.
 - **진도 · 내 녹음 (로그인 없이)**: 기기(브라우저)마다 따로 저장돼요(localStorage · IndexedDB). 기록 탭의 **내보내기**가 둘을 zip 하나로 만들고, 다른 기기에서 **가져오기**하면 그대로 옮겨져요. 수업 · 리포트는 사이트에 있어서 옮길 필요가 없어요.
 - **개인 모드(다른 사람이 설치한 Mac)**: 내보내기 zip에 그 Mac의 수업(받아 적기 · 발음 분석 · 리포트 · 음성)과 내 정보 설정까지 들어가요. 다른 Mac의 스튜디오에서 가져오면 수업까지 옮겨져요(`pipeline/backup.py`, `/api/restore`). 이미 있는 수업 · 녹음은 건너뛰어요.
 

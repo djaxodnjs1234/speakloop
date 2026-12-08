@@ -39,6 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import LESSONS, ROOT, WORK, log, read_json, write_json  # noqa: E402
 import index  # noqa: E402
 import settings  # noqa: E402
+from report import API_DEFAULT, API_MODELS  # noqa: E402
 import textlesson  # noqa: E402
 
 SVC = WORK / "svc"              # 작업 폴더들 (git 제외)
@@ -159,6 +160,7 @@ class Runner:
     def __init__(self, sb: Supabase, job: dict, worker: str):
         self.sb, self.job, self.worker = sb, job, worker
         self.id, self.uid, self.lid, self.kind = job["id"], job["user_id"], job["lesson_id"], job["kind"]
+        self.model = job.get("model") if job.get("model") in API_MODELS else API_DEFAULT
         self.home = SVC / self.id
         self.env = {**os.environ, "SPEAKLOOP_HOME": str(self.home)}
         self.done: list[str] = list(job.get("steps_done") or [])
@@ -311,7 +313,7 @@ class Runner:
             if not audio and not (prof.get("settings") or {}).get("lesson_desc"):
                 s["lesson_desc"] = "영어 대화(글로 받아 적은 것)"
             write_json(self.home / "profile" / "settings.json", s, pretty=True)
-            rc, out = self.run_py(["pipeline/report.py", self.lid, "--engine", "api"], timeout=40 * 60)
+            rc, out = self.run_py(["pipeline/report.py", self.lid, "--engine", "api", "--model", self.model], timeout=40 * 60)
             if rc != 0:
                 kind = next((l[12:] for l in reversed(out) if l.startswith("ERROR_KIND: ")), "failed")
                 msg = next((l[7:] for l in reversed(out) if l.startswith("ERROR: ")), "")
@@ -321,6 +323,8 @@ class Runner:
         d = self.home / "data" / "lessons" / self.lid
         tr, pr, an = read_json(d / "transcript.json"), read_json(d / "pron.json"), read_json(d / "analysis.json")
         tr["audio"] = None  # 화면이 media 버킷의 서명 URL 로 바꿔 쓴다
+        if an:
+            an["model"] = API_MODELS[self.model]["model"]  # 리포트 끝에 '… 가 썼어요'
         entry = index.lesson_entry(tr, pr, an)
         self.sb.upsert("lessons", {
             "user_id": self.uid, "id": self.lid, "date": str(self.job["date"]), "kind": self.kind,
@@ -335,7 +339,7 @@ class Runner:
         self.finish("save")
         self.set(status="done", step=None, error=None,
                  result={"title": entry["title"], "corrections": entry["corrections"], "me_ratio": entry["me_ratio"],
-                         "usage": usage.get("total")})
+                         "model": self.model, "usage": usage.get("total")})
         self.note(f"✓ 끝 · 리포트 ${(usage.get('total') or {}).get('usd') or 0:.2f}")
         shutil.rmtree(self.home, ignore_errors=True)
 
@@ -524,19 +528,31 @@ def status() -> None:
     if not can_work():
         print("⚠️ .env 에 ANTHROPIC_API_KEY 가 없어서 워커가 일감을 받지 않아요 (notes/launch.md 3번)")
     month = datetime.now(timezone.utc).strftime("%Y-%m-01")
-    jobs = sb.select("jobs", {"select": "status,result", "created_at": f"gte.{month}"})
+    jobs = sb.select("jobs", {"select": "status,model,result", "created_at": f"gte.{month}"})
     cnt: dict[str, int] = {}
+    by_model: dict[str, int] = {}
     usd = 0.0
     for j in jobs:
         cnt[j["status"]] = cnt.get(j["status"], 0) + 1
+        by_model[j.get("model") or "?"] = by_model.get(j.get("model") or "?", 0) + 1
         usd += float(((j.get("result") or {}).get("usage") or {}).get("usd") or 0)
     users = sb.select("profiles", {"select": "id,nickname,created_at,agreed_at", "order": "created_at.desc", "limit": "10"})
     print(f"받기 {'열림' if cfg['open'] else '닫힘'} · 한 사람 한 달 {cfg['monthly_per_user']}개 · 전체 한 달 {cfg['monthly_total']}개 · "
           f"워커 마지막 신호 {cfg['worker_seen']}")
-    print(f"이번 달 작업: {cnt or '없음'} · 리포트 비용 어림 ${usd:.2f}")
+    print(f"이번 달 작업: {cnt or '없음'} · 고른 모델 {by_model or '없음'} · 리포트 비용 어림 ${usd:.2f}")
     print("최근 가입:")
     for u in users:
         print(f"  {u['id']}  {u['nickname'] or '(이름 없음)'}  {u['created_at'][:16]}  {'동의함' if u['agreed_at'] else '동의 전'}")
+
+
+def set_open(on: bool) -> None:
+    """새 수업 받기를 열고 닫는다 (service_config.open). 닫으면 올리기 화면에 '곧 열어요'가 보이고 request_upload 가 거절한다."""
+    sb = Supabase()
+    if on and not can_work():
+        print("⚠️ 이 Mac 의 .env 에 ANTHROPIC_API_KEY 가 없어서 워커가 일감을 받지 않아요. 열어도 올린 수업이 처리되지 않고 기다려요.")
+    sb.update("service_config", {"id": 1}, {"open": on, "updated_at": now()})
+    cfg = sb.select("service_config", {"select": "open"})[0]
+    print(f"새 수업 받기: {'열림' if cfg['open'] else '닫힘'}")
 
 
 def main() -> None:
@@ -546,6 +562,8 @@ def main() -> None:
     sub.add_parser("once")
     sub.add_parser("status")
     sub.add_parser("sweep")
+    sub.add_parser("open", help="새 수업 받기 열기")
+    sub.add_parser("close", help="새 수업 받기 닫기 ('곧 열어요')")
     s = sub.add_parser("seed-sample")
     s.add_argument("lesson")
     c = sub.add_parser("copy-lesson")
@@ -563,6 +581,8 @@ def main() -> None:
         status()
     elif a.cmd == "sweep":
         print(sweep(Supabase()))
+    elif a.cmd in ("open", "close"):
+        set_open(a.cmd == "open")
     elif a.cmd == "seed-sample":
         seed_sample(a.lesson)
     elif a.cmd == "copy-lesson":

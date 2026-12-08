@@ -54,10 +54,21 @@ ENGINES: dict[str, dict] = {
 }
 assert tuple(ENGINES) == settings.ENGINE_IDS
 
-# 서비스(카카오 계정) 리포트: Claude API. 구조화 출력(JSON 스키마)으로 형식을 강제하고 validate.check 로 내용(줄 번호 등)을 검사한다.
-API = {"label": "Claude", "model": "Claude Opus 5.5", "id": "claude-opus-5-5", "effort": "medium",
-       # 1M 토큰당 달러 (기록용 어림값): 입력 · 캐시 쓰기 · 캐시 읽기 · 출력
-       "usd": {"input": 4.0, "cache_write": 5.0, "cache_read": 0.2, "output": 20.0}}
+# 서비스(로그인 계정) 리포트: Claude API (운영자 키). 올리는 사람이 모델을 고른다 (jobs.model → --model).
+# 구조화 출력(JSON 스키마)으로 형식을 강제하고 validate.check 로 내용(줄 번호 등)을 검사한다.
+# usd: 1M 토큰당 달러 (기록용 어림값): 입력 · 캐시 쓰기 · 캐시 읽기 · 출력.
+# fallback: 안전 분류기가 거절하면 서버가 다른 모델로 다시 돌림 — Haiku 5.5 는 지원하지 않아 보내면 안 된다.
+# 바꾸면 사이트 about() · 올리기 화면(account.js MODELS) · README · notes/launch.md 비용도 같이.
+API_MODELS: dict[str, dict] = {
+    "haiku": {"label": "Claude", "model": "Claude Haiku 5.5", "id": "claude-haiku-5-5", "effort": "medium", "fallback": False,
+              "usd": {"input": 0.10, "cache_write": 0.125, "cache_read": 0.01, "output": 0.50}},
+    "sonnet": {"label": "Claude", "model": "Claude Sonnet 5.5", "id": "claude-sonnet-5-5", "effort": "medium", "fallback": True,
+               "usd": {"input": 2.0, "cache_write": 2.5, "cache_read": 0.10, "output": 10.0}},
+    "opus": {"label": "Claude", "model": "Claude Opus 5.5", "id": "claude-opus-5-5", "effort": "medium", "fallback": True,
+             "usd": {"input": 4.0, "cache_write": 5.0, "cache_read": 0.2, "output": 20.0}},
+}
+API_DEFAULT = "sonnet"
+API: dict = dict(API_MODELS[API_DEFAULT])   # 이번 실행에서 쓸 모델 (main 의 --model 이 바꿈)
 ALL_ENGINES = list(ENGINES) + ["api"]
 
 
@@ -157,12 +168,14 @@ def ask_api(messages: list[dict], fmt: dict | None = None, max_tokens: int = 640
     oc: dict = {"effort": API["effort"]}
     if fmt:
         oc["format"] = fmt
+    # 안전 분류기가 거절하면 서버가 다른 모델로 다시 돌린다(fallbacks) — 지원하는 모델만
+    extra: dict = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"} if API.get("fallback") else {}
     try:
-        # 길게 생각하고 길게 쓰므로 스트리밍(시간 초과 방지). 안전 분류기가 거절하면 서버가 다른 모델로 다시 돌린다(fallbacks).
+        # 길게 생각하고 길게 쓰므로 스트리밍(시간 초과 방지)
         with client.beta.messages.stream(
             model=API["id"], max_tokens=max_tokens, messages=messages, output_config=oc,
             cache_control={"type": "ephemeral"},  # 검사에 걸려 다시 물을 때 앞부분(규칙 + 스크립트)을 캐시에서 읽음
-            betas=["server-side-fallback-2026-07-01"], fallbacks="default",
+            **extra,
         ) as stream:
             msg = stream.get_final_message()
     except anthropic.AuthenticationError:
@@ -365,10 +378,13 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="교정 리포트 쓰기")
     ap.add_argument("ids", nargs="*")
     ap.add_argument("--engine", choices=ALL_ENGINES)
+    ap.add_argument("--model", choices=list(API_MODELS), default=API_DEFAULT, help="--engine api 일 때 쓸 모델")
     ap.add_argument("--prompt", action="store_true", help="AI 에게 보낼 글만 출력")
     ap.add_argument("--status", action="store_true")
     ap.add_argument("--test", choices=ALL_ENGINES)
     a = ap.parse_args()
+    API.clear()
+    API.update(API_MODELS[a.model])
     if a.status:
         print(json.dumps(status(), ensure_ascii=False))
         return

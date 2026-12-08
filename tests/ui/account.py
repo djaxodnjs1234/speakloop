@@ -39,7 +39,7 @@ tr2["audio"] = None
 sample = {"lesson_id": NEW, "lesson_date": "2026-11-20", "summary": index.lesson_entry(tr2, pr2, an2),
           "transcript": tr2, "pron": pr2, "analysis": an2, "audio_path": "site:media/2026-11-20.m4a",
           "deck": index.deck_items([(tr2, pr2, an2)])}
-DB = {"terms": "2026-12-08", "worker": True,
+DB = {"terms": "2026-12-09", "worker": True,
       "profiles": [{"id": "u1", "nickname": "테스터", "agreed_at": None, "agreed_version": None, "settings": {}, "deck": [],
                     "sample_added": False, "progress": None, "progress_rev": 0, "created_at": "2026-12-08T00:00:00Z"}],
       "lessons": [], "jobs": [], "app_sample": sample}
@@ -70,6 +70,9 @@ with sync_playwright() as p:
         cors = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "POST, OPTIONS"}
         if req.method == "OPTIONS":
             return route.fulfill(status=204, headers=cors)
+        if "/auth/v1/settings" in req.url:  # 켜진 로그인 방법 (손님 화면의 버튼)
+            return route.fulfill(status=200, headers={**cors, "Content-Type": "application/json"},
+                                 body='{"external":{"kakao":true,"google":true,"email":false}}')
         uploads.append({"url": req.url, "headers": req.headers, "size": len(req.post_data_buffer or b"")})
         route.fulfill(status=200, headers={**cors, "Content-Type": "application/json"}, body='{"Key":"x"}')
     ctx.route(FAKE_URL + "/**", storage)
@@ -111,7 +114,7 @@ with sync_playwright() as p:
     page.wait_for_selector(".hero", timeout=8000)
     page.wait_for_timeout(500)
     d = db()
-    ok(d["profiles"][0]["agreed_version"] == "2026-12-08", "동의 기록 (약관 버전)")
+    ok(d["profiles"][0]["agreed_version"] == "2026-12-09", "동의 기록 (약관 버전)")
     ok(len(d["lessons"]) == 1 and d["lessons"][0]["is_sample"], "예시 수업 1개 들어감")
     t = page.inner_text("#view")
     ok("이렇게 써 보세요" in t and "내 녹음 올리기" in t, "계정 홈: 처음 안내")
@@ -144,6 +147,12 @@ with sync_playwright() as p:
     page.goto(BASE + "#/add")
     page.wait_for_selector("[data-quota] b")
     ok("0" in page.inner_text("[data-quota]") and "/ 4" in page.inner_text("[data-quota]"), "이번 달 올리기 0/4")
+    ok(page.is_checked("input[name=report-model][value=sonnet]") and page.locator("input[name=report-model]").count() == 3,
+       "리포트 AI: 세 가지 · 처음엔 균형(Sonnet)")
+    page.click(".rm-opt:has(input[value=opus])")
+    ok("자세하게" in page.inner_text("[data-model-desc]") and ev("JSON.parse(localStorage.getItem('speakloop.model'))") == "opus",
+       "Opus 고름 → 설명 바뀜 · 기억")
+    page.screenshot(path=str(OUT / "acct_add.png"), full_page=True)
     chat = OUT / "수업_2026-12-05.txt"
     chat.write_text("Teacher: Hi\nMe: Hello teacher\n", encoding="utf-8")
     page.set_input_files("[data-file]", str(chat))
@@ -154,6 +163,7 @@ with sync_playwright() as p:
     d = db()
     j = d["jobs"][0]
     ok(j["status"] == "queued" and j["kind"] == "text" and j["date"] == "2026-12-05", "작업 줄에 섬 (대화 파일)")
+    ok(j.get("model") == "opus" and "Claude Opus 5.5" in page.inner_text(".job"), "고른 모델로 작업 · 처리 기록에 모델 이름")
     up = uploads[-1] if uploads else {}
     ok(up and up["url"].startswith(FAKE_URL + "/storage/v1/object/uploads/u1/") and up["headers"].get("authorization") == "Bearer tok"
        and up["headers"].get("apikey") == "sb_publishable_test" and up["headers"].get("x-upsert") == "false", "파일 올리기: 경로 · 로그인 토큰 · 공개 키")
@@ -231,6 +241,7 @@ with sync_playwright() as p:
     page.goto(BASE + "#/stats")
     page.wait_for_selector(".acct")
     ok("테스터" in page.inner_text(".acct") and "2/4" in page.inner_text(".acct"), "내 계정 카드 (닉네임 · 이번 달 사용)")
+    ok(page.inner_text(".acct .prov-badge") == "카카오", "내 계정 카드: 로그인 방법 표시")
     page.fill("[data-g=goal_name]", "캐나다 어학연수")
     page.fill("[data-g=goal_date]", "2027-01-04")
     page.select_option("[data-g=level]", "중급")
@@ -263,14 +274,23 @@ with sync_playwright() as p:
     ok(ev("SL.mode") == "public", "로그아웃 뒤 예시(공개) 모드")
     ok("로그아웃했어요" in page.inner_text("#toast"), "로그아웃 알림")
 
-    # ---------- 11. 로그인 버튼 → OAuth 요청
+    # ---------- 11. 로그인 버튼 → OAuth 요청 (켜진 방법: 카카오 · Google)
     page.goto(BASE + "#/add")
-    page.wait_for_selector("[data-kakao]")
-    page.click("[data-kakao]")
+    page.wait_for_selector("[data-login=google]:not([hidden])", timeout=8000)
+    ok(page.is_visible("[data-login=kakao]") and page.is_visible("[data-login=google]"), "손님 올리기 화면: 카카오 · Google 버튼")
+    page.click("[data-login=google]")
     page.wait_for_timeout(600)
     o = ev("window.__oauth")
-    ok(o and o["provider"] == "kakao" and o["options"]["redirectTo"] == BASE, f"카카오 로그인 요청 (돌아올 주소 {o and o['options']['redirectTo']})")
+    ok(o and o["provider"] == "google" and o["options"]["redirectTo"] == BASE and o["options"].get("queryParams", {}).get("prompt") == "select_account",
+       f"Google 로그인 요청 (계정 고르기, 돌아올 주소 {o and o['options']['redirectTo']})")
     ok(ev("sessionStorage.getItem('speakloop.after')") == "#/add", "로그인 뒤 돌아갈 화면 기억")
+    page.goto(BASE + "#/login")
+    page.wait_for_selector(".login-card [data-login=kakao]")
+    page.click(".login-card [data-login=kakao]")
+    page.wait_for_timeout(600)
+    o = ev("window.__oauth")
+    ok(o and o["provider"] == "kakao" and "queryParams" not in o["options"], "로그인 화면 → 카카오 로그인 요청")
+    ok(ev("sessionStorage.getItem('speakloop.after')") == "#/home", "로그인 화면에서는 홈으로 돌아가게")
 
     # ---------- 12. 탈퇴
     ev("localStorage.setItem('speakloop.auth','1')")

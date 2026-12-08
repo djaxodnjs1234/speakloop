@@ -98,7 +98,7 @@ uid = str(uuid.uuid4())
 sb.t["profiles"].append({"id": uid, "settings": {"level": "중급", "lesson_desc": "전화영어 수업"}, "deck": []})
 
 
-def add_job(kind, src: Path, lid):
+def add_job(kind, src: Path, lid, model=None):
     jid = str(uuid.uuid4())
     path = f"{uid}/{jid}/source{src.suffix}"
     sb.files[("uploads", path)] = src.read_bytes()
@@ -106,6 +106,8 @@ def add_job(kind, src: Path, lid):
          "file_path": path, "file_size": src.stat().st_size, "status": "queued", "step": None, "steps_done": [],
          "speaker": None, "speaker_answer": None, "error": None, "log": [], "result": None, "attempts": 0,
          "updated_at": service.now()}
+    if model:
+        j["model"] = model
     sb.t["jobs"].append(j)
     return j
 
@@ -148,13 +150,31 @@ ok(not (service.SVC / j["id"]).exists(), "작업 폴더 지움")
 
 reqs = [json.loads(l) for l in (HERE / "anthropic.log").read_text().splitlines()]
 b0 = reqs[0]["body"]
-ok(b0["model"] == "claude-opus-5-5" and b0["output_config"]["effort"] == "medium" and b0["output_config"]["format"]["type"] == "json_schema",
-   "API 요청: 모델 · effort · JSON 스키마")
+ok(b0["model"] == "claude-sonnet-5-5" and b0["output_config"]["effort"] == "medium" and b0["output_config"]["format"]["type"] == "json_schema",
+   "API 요청: 모델(고르지 않으면 Sonnet 5.5) · effort · JSON 스키마")
+ok(jj["result"].get("model") == "sonnet" and les and les[0]["analysis"].get("model") == "Claude Sonnet 5.5", "결과 · 리포트에 모델 이름")
 ok(b0.get("fallbacks") == "default" and "server-side-fallback-2026-07-01" in reqs[0]["headers"].get("anthropic-beta", ""), "API 요청: 거절 시 폴백")
 ok(b0.get("cache_control") == {"type": "ephemeral"} and b0.get("stream") is True, "API 요청: 캐시 · 스트리밍")
 ok(len(reqs[1]["body"]["messages"]) == 3 and reqs[1]["body"]["messages"][1]["role"] == "assistant", "다시 물을 때 이전 답을 대화로 이어 붙임")
 ok("전화영어 수업" in b0["messages"][0]["content"] and "중급" in b0["messages"][0]["content"], "그 사람의 설정이 학습자 소개에 들어감")
 ok("text_only" in b0["messages"][0]["content"], "대화 파일 안내가 프롬프트에 들어감")
+
+# ---------------- 1-2. 리포트 모델 고르기: Haiku (폴백 없음) ----------------
+n0 = len(reqs)
+jh = add_job("text", txt, "2026-12-08-h1h", model="haiku")
+once()
+job(jh["id"]).update(status="queued", speaker_answer="Me")
+once()
+jj = job(jh["id"])
+ok(jj["status"] == "done" and jj["result"].get("model") == "haiku", f"Haiku 로 고른 작업 완료 ({jj['status']} {jj['error']})")
+reqs = [json.loads(l) for l in (HERE / "anthropic.log").read_text().splitlines()]
+bh = reqs[n0]["body"]
+ok(bh["model"] == "claude-haiku-5-5" and "fallbacks" not in bh and "server-side-fallback" not in reqs[n0]["headers"].get("anthropic-beta", ""),
+   "Haiku 요청: 모델 id · 폴백을 보내지 않음")
+lh = [l for l in sb.t["lessons"] if l["id"] == "2026-12-08-h1h"]
+ok(lh and lh[0]["analysis"].get("model") == "Claude Haiku 5.5", "리포트에 'Claude Haiku 5.5'")
+ok(abs(jj["result"]["usage"]["usd"] - round((1000 * 0.10 + 9000 * 0.125 + 800 * 0.50) / 1e6 + (1000 * 0.10 + 9000 * 0.01 + 800 * 0.50) / 1e6, 4)) < 1e-4,
+   f"Haiku 요금으로 어림 ({jj['result']['usage']['usd']})")
 
 # ---------------- 2. 잘못된 대화 파일 ----------------
 bad = HERE / "bad.txt"

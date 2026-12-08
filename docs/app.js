@@ -2,7 +2,7 @@
    SpeakLoop — app.js : 화면 전환(해시 라우터)과 화면들
    #/home · #/welcome(처음 안내) · #/about(사용한 모델) · #/install(내 Mac에 설치하기)
    #/add(수업 추가: 카카오 계정 · 내 PC) · #/setup(시작하기·스튜디오 설정, 내 PC) · #/lessons · #/lesson/<id>[/<줄>|/report|/pron] · #/practice · #/sounds · #/sound/<패턴> · #/stats
-   #/start(처음 동의, 계정) · #/login(카카오 로그인) · #/privacy · #/terms
+   #/start(처음 동의, 계정) · #/login(로그인: 카카오 · Google) · #/guide(사용법) · #/privacy · #/terms
    ========================================================= */
 (function (SL) {
   'use strict';
@@ -24,7 +24,7 @@
 
   /* ---------------- 처음 온 사람을 위한 안내 ---------------- */
   // 이 브라우저에서 처음 열었을 때와 #/welcome 으로 열었을 때 홈 맨 위에 보여 준다.
-  // 로그인 전: 예시 수업으로 둘러보기 + 카카오로 시작하기 · 로그인 뒤: 예시 수업 → 내 녹음 올리기
+  // 로그인 전: 예시 수업으로 둘러보기 → 사용법 → 로그인(카카오 · Google) · 로그인 뒤: 예시 수업 → 내 녹음 올리기
   var DEMO_LESSON = '2026-11-20';   // 둘러보기에서 먼저 보여 줄 예시 수업 (리포트가 잘 나온 수업)
   function welcomeCard(lessons) {
     var acct = SL.mode === 'account';
@@ -44,8 +44,9 @@
         (acct ? step('#/add', '📂 내 녹음 올리기', '녹음(mp3 · m4a …)이나 대화 파일(txt · vtt · srt)을 올려요')
           : step('#/practice/mp', '👂 최소대립쌍 듣기', 'right/light처럼 헷갈리는 소리를 귀로 구분해요')) +
       '</ol>' +
-      (acct ? '' : '<div class="wl-cta">' + SL.AccountUI.loginButton('카카오로 시작하기', 'big') +
-        '<p class="muted sm">로그인하면 내 녹음으로 수업을 만들 수 있고, 예시 수업 1개를 넣어 드려요.</p></div>') +
+      (acct ? '' : '<div class="wl-cta"><a class="btn big wl-guide" href="#/guide">📖 사용법 한눈에 보기</a>' +
+        '<p class="muted sm">둘러봤다면 로그인하고 내 계정으로 시작하세요. 내 녹음으로 수업을 만들 수 있고, 예시 수업 1개를 넣어 드려요.</p>' +
+        SL.AccountUI.loginButtons('big') + '</div>') +
       '<p class="muted sm">마이크 권한을 물으면 허용해 주세요. <a href="#/about">어떻게 만드나요 →</a></p>' +
       '<button class="btn" data-welcome-close>닫기</button>' +
     '</section>';
@@ -357,6 +358,40 @@
 
   /* ---------------- 사용한 모델 · 만든 방법 ---------------- */
   // 모델을 바꾸면 여기와 README '사용한 모델', pipeline/report.py 의 API · ENGINES 를 같이 고친다.
+  /* ---------------- #/guide 사용법: 미리 보기 → 로그인 → 내 수업 ---------------- */
+  function guide() {
+    var acct = SL.mode === 'account', lid = DEMO_LESSON;
+    var go = function (href, label) { return acct ? '' : '<a class="btn sm" href="' + href + '">' + label + '</a>'; };
+    var step = function (title, body, ex) { return '<li><h3>' + title + '</h3><p>' + body + '</p>' + (ex || '') + '</li>'; };
+    view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/home">←</a><h1>📖 사용법</h1>' +
+      '<p class="muted">영어 수업을 녹음해서 올리면, 다시 듣고 · 고칠 점을 보고 · 따라 말하며 연습할 수 있게 만들어 줘요.</p></header>' +
+      SL.AccountUI.guestBar() +
+      '<section class="card"><ol class="guide-steps">' +
+        step('수업을 녹음해요', '화상영어 · 전화영어 · 회화 수업을 녹음해요. 줌 · 팀즈의 녹화나 폰 녹음기면 충분해요. ' +
+          '녹음이 없으면 줌 · 팀즈 · 구글 미트 자막(vtt · srt)이나 클로바노트 · 카카오톡 대화 내보내기(txt)도 돼요.') +
+        step('로그인하고 올려요', (acct ? '' : '카카오나 Google로 로그인하면 내 계정이 생겨요. ') +
+          '<b>＋ 수업 추가</b>에 파일을 끌어다 놓고, 리포트를 쓸 AI(빠르게 · 균형 · 꼼꼼하게)를 골라요. 한 수업에 보통 5~15분 걸리고, 창을 닫아도 계속 처리돼요.',
+          acct ? '<a class="btn sm primary" href="#/add">＋ 수업 올리기</a>' : '') +
+        step('‘나’를 한 번 알려 줘요', '중간에 두 목소리를 짧게 들려주고 어느 쪽이 나인지 물어봐요. 대화 파일이면 내 이름을 골라요.') +
+        step('스크립트로 다시 들어요', '받아 적은 문장을 누르면 그 부분부터 재생돼요. 내 발음이 걸린 단어에 표시가 붙어요.',
+          go('#/lesson/' + lid, '🎧 예시 스크립트 보기')) +
+        step('교정 리포트를 읽어요', '선생님이 고쳐 준 것, 어색한 표현, 발음 우선순위, 쓸 만한 표현, 다음 수업에서 물어볼 것을 정리해 줘요.',
+          go('#/lesson/' + lid + '/report', '📝 예시 리포트 보기')) +
+        step('따라 말하며 연습해요', '리포트의 문장 · 단어가 <b>오늘의 연습</b> 카드가 돼요. 내 발음을 녹음해 원어민 발음과 비교하고, 헷갈리는 소리(r/l 등)는 귀로 구분하는 연습을 해요.',
+          go('#/practice/today', '🎙 연습 해 보기')) +
+      '</ol></section>' +
+      (acct ? '' : '<section class="card cta-card"><h3>둘러봤다면, 내 수업으로 시작해요</h3>' +
+        '<p class="muted sm">로그인하면 내 계정에 예시 수업 1개가 들어가고, 내 녹음을 올릴 수 있어요.</p>' + SL.AccountUI.loginButtons('big') + '</section>') +
+      '<section class="card"><h3>자주 묻는 것</h3><dl class="guide-faq">' +
+        '<dt>돈이 드나요?</dt><dd>무료예요. 다만 한 사람이 한 달에 올릴 수 있는 수업 수가 정해져 있어요.</dd>' +
+        '<dt>녹음은 어디로 가나요?</dt><dd>녹음 소리는 SpeakLoop 처리 컴퓨터에서만 받아 적고, 원본은 처리가 끝나면 바로 지워요. 리포트를 쓸 때는 받아 적은 글만 AI(Claude)에 보내요. ' +
+          '<a href="#/privacy">개인정보 처리방침</a></dd>' +
+        '<dt>선생님 목소리가 들어가도 되나요?</dt><dd>선생님께 이 서비스로 분석한다는 걸 알리고 올려 주세요. 수업 화면에서 언제든 지울 수 있어요.</dd>' +
+        '<dt>리포트 AI는 뭘 골라야 하나요?</dt><dd>처음이면 <b>균형</b>을 추천해요. 더 자세한 리포트가 필요하면 <b>꼼꼼하게</b>를 골라요. <a href="#/about">어떻게 만드나요 →</a></dd>' +
+      '</dl></section>';
+    if (!acct) SL.Account.providers();
+  }
+
   function about() {
     tab('stats');
     var row = function (what, model, id, desc) {
@@ -381,9 +416,12 @@
         (mac ? '<p class="muted sm">이 Mac은 지금 <b>' + esc(engineName()) + '</b>로 리포트를 써요 (내 구독 계정, 추가 요금 없음). <a href="#/setup">바꾸기 →</a></p>' +
           row('📋 교정 리포트', 'Claude Opus 5.5', 'claude-opus-5-5 · Claude Code', '내 Claude 구독으로 Claude Code가 리포트를 써요.') +
           row('📋 교정 리포트 (선택)', 'ChatGPT · Codex', 'codex exec · 그 계정의 기본 모델', 'ChatGPT 계정을 고르면 같은 규칙으로 OpenAI 모델이 리포트를 써요.')
-        : '<p class="muted sm">받아 적은 글과 발음 판정 결과만 Anthropic의 Claude API로 보내 리포트를 써요. API로 보낸 내용은 AI 학습에 쓰이지 않아요.</p>' +
-          row('📋 교정 리포트', 'Claude Opus 5.5', 'claude-opus-5-5 · Claude API',
-            '스크립트와 발음 판정 결과를 읽고, 선생님이 고쳐 준 것 · 어색한 표현 · 발음 우선순위 · 쓸 만한 표현 · 다음 수업에서 물어볼 것을 한국어로 정리해요.')) +
+        : '<p class="muted sm">받아 적은 글과 발음 판정 결과만 Anthropic의 Claude API로 보내 리포트를 써요. API로 보낸 내용은 AI 학습에 쓰이지 않아요. ' +
+            '스크립트와 발음 판정 결과를 읽고, 선생님이 고쳐 준 것 · 어색한 표현 · 발음 우선순위 · 쓸 만한 표현 · 다음 수업에서 물어볼 것을 한국어로 정리해요. ' +
+            '<b>수업을 올릴 때 셋 중 하나를 골라요</b> (어느 것이든 올리기 횟수는 1개씩).</p>' +
+          row('⚡ 빠르게', 'Claude Haiku 5.5', 'claude-haiku-5-5 · Claude API', '가장 빠르고 가벼운 모델이에요. 핵심 교정 위주로 짚어요.') +
+          row('⚖️ 균형 (추천)', 'Claude Sonnet 5.5', 'claude-sonnet-5-5 · Claude API', '속도와 꼼꼼함이 알맞은 모델이에요. 처음이면 이걸로 해 보세요.') +
+          row('🔍 꼼꼼하게', 'Claude Opus 5.5', 'claude-opus-5-5 · Claude API', '가장 자세하고 정확하게 써요. 시간이 조금 더 걸려요. 예시 수업의 리포트도 이 모델로 썼어요.')) +
         '<p class="muted sm">정해진 형식 검사(validate.py)를 통과한 리포트만 저장해요. AI는 <b>글만 읽고 녹음 소리는 직접 듣지 않아요.</b> ' +
           '대화 파일(글)로 올린 수업은 음성이 없어서 발음 분석 없이 리포트만 만들어요.</p>' +
       '</section>' +
@@ -406,7 +444,7 @@
     var li = function (t) { return '<li>' + t + '</li>'; };
     view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/about">←</a><h1>💻 내 Mac에 설치하기</h1>' +
       '<p class="muted">SpeakLoop 스튜디오를 내 Mac에 설치하면 <b>내 수업 녹음</b>으로 받아 적기 · 발음 분석 · 교정 리포트를 만들고, 녹음할 때 발음 정밀 분석까지 쓸 수 있어요. 무료 공개 프로그램이에요.</p>' +
-      (SL.local ? '' : '<p class="muted sm">설치 없이 쓰려면 <a href="#/add">카카오로 로그인해서 올리기</a>가 더 간단해요. 설치판은 녹음과 기록을 모두 내 Mac에만 두고 싶은 분께 맞아요.</p>') + '</header>' +
+      (SL.local ? '' : '<p class="muted sm">설치 없이 쓰려면 <a href="#/login">로그인해서 올리기</a>가 더 간단해요. 설치판은 녹음과 기록을 모두 내 Mac에만 두고 싶은 분께 맞아요.</p>') + '</header>' +
       (SL.local ? '<section class="card"><p class="good-txt">✓ 이 Mac에는 이미 설치되어 있어요. <a href="#/setup">시작하기 →</a></p></section>' : '') +
       '<section class="card"><h3>이런 분께 맞아요</h3><ul class="plain inst">' +
         li('🍎 <b>Apple 칩(M1 이상) Mac</b> — 인텔 Mac, Windows, 폰에서는 설치할 수 없어요') +
@@ -467,7 +505,8 @@
         if (SL.local || (SL.Remote.cfg() && SL.mode !== 'account')) return SL.StudioUI.addScreen(view);
         return SL.AccountUI.addScreen(view);
       case 'start': tab(''); if (SL.Account.needAgree()) return SL.AccountUI.startScreen(view); location.replace('#/home'); return;
-      case 'login': tab(''); if (SL.mode !== 'account') SL.Account.login(); return home();
+      case 'login': tab(''); if (SL.mode === 'account' || SL.local) { location.replace('#/home'); return; } return SL.AccountUI.loginScreen(view);
+      case 'guide': tab('home'); return guide();
       case 'privacy': case 'terms': tab('stats'); return SL.Legal.page(view, parts[0]);
       case 'practice': return practice(parts.slice(1).join('/'));
       case 'sounds': return sounds();

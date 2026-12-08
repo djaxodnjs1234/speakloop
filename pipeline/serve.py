@@ -78,6 +78,7 @@ class Handler(SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
     ThreadingHTTPServer.daemon_threads = True
+    ThreadingHTTPServer.request_queue_size = 128  # 기본 5: 브라우저 · 시험이 한꺼번에 여러 파일을 받으면 연결이 끊김(ERR_CONNECTION_RESET)
     srv = ThreadingHTTPServer(("0.0.0.0", port), partial(Handler, directory=str(DOCS)))
     print(f"SpeakLoop: http://localhost:{port}  (끝내려면 Ctrl+C)")
     srv.serve_forever()

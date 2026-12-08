@@ -1,7 +1,9 @@
 /* =========================================================
-   account.js — 카카오 로그인 계정 (서비스 모드, Supabase)
+   account.js — 로그인 계정: 카카오 · Google (서비스 모드, Supabase)
    - SL.Account     : 로그인 · 세션 · 내 정보 · 진도 저장(계정에) · 데이터(내 수업) 바꿔 끼우기
-   - SL.AccountUI   : 동의(#/start) · 수업 추가(#/add) · 내 계정 카드(기록 탭) · 수업 지우기 · 로그인 버튼 · 예시 안내 막대
+   - SL.AccountUI   : 로그인(#/login) · 동의(#/start) · 수업 추가(#/add, 리포트 모델 고르기) · 내 계정 카드(기록 탭) · 수업 지우기
+                      · 로그인 버튼 · 미리 보기 안내 막대 · 예시 수업 끝의 '내 수업으로 해 보기'
+   로그인 방법(카카오 · Google)은 Supabase 의 /auth/v1/settings 에서 켜진 것만 버튼으로 보인다 (A.providers).
    로그인 전(공개 사이트)에는 사이트에 있는 예시 수업(data/ · media/)을 보여 준다.
    로그인하면 SL.mode = 'account' 가 되고 SL.data 가 내 계정의 수업(Supabase)을 읽는다.
    supabase-js 는 로그인 세션이 있거나 로그인 버튼을 누를 때만 불러온다 (vendor/, 처음 보는 사람은 받지 않음).
@@ -60,7 +62,8 @@
   var ERR = {
     login_required: '다시 로그인해 주세요.',
     need_agree: '먼저 약관에 동의해 주세요.',
-    closed: '지금은 새 수업을 받지 않고 있어요 (점검 중). 잠시 뒤 다시 해 주세요.',
+    closed: '지금은 새 수업을 받지 않아요. 곧 열어요 — 그동안 예시 수업으로 연습해 보세요.',
+    bad_model: '리포트 AI 를 다시 골라 주세요.',
     service_full: '이번 달 서비스 처리량이 다 찼어요. 다음 달 1일에 다시 열려요.',
     quota: '이번 달 올리기 횟수를 다 썼어요. 매달 1일에 다시 채워져요.',
     too_big: '파일이 너무 커요. 50MB 이하로 올려 주세요 (m4a · mp3 권장).',
@@ -89,14 +92,42 @@
   }
 
   /* ---------------- 로그인 · 로그아웃 ---------------- */
-  A.login = function () {
+  var PROVIDERS = { kakao: '카카오', google: 'Google' };
+  A.providerName = function (p) { return PROVIDERS[p] || p || ''; };
+  // 켜진 로그인 방법 { kakao: true, google: false } — 모르면 null. 한 번 물어 이 탭 동안 기억한다.
+  A.prov = (function () { try { return JSON.parse(sessionStorage.getItem('speakloop.prov') || 'null'); } catch (e) { return null; } })();
+  var provP = null;
+  A.providers = function () {
+    if (!A.configured()) return Promise.resolve({});
+    if (A.prov) { showProviders(); return Promise.resolve(A.prov); }
+    if (!provP) provP = fetch(C.SUPABASE_URL + '/auth/v1/settings', { headers: { apikey: C.SUPABASE_KEY } }).then(function (r) {
+      if (!r.ok) throw new Error('settings ' + r.status);
+      return r.json();
+    }).then(function (st) {
+      var e = (st && st.external) || {};
+      A.prov = { kakao: !!e.kakao, google: !!e.google };
+      try { sessionStorage.setItem('speakloop.prov', JSON.stringify(A.prov)); } catch (x) { /* 무시 */ }
+      showProviders();
+      return A.prov;
+    }).catch(function () { provP = null; return { kakao: true }; });
+    return provP;
+  };
+  function showProviders() {
+    if (!A.prov) return;
+    $$('[data-login]', document).forEach(function (b) { b.hidden = !A.prov[b.getAttribute('data-login')]; });
+  }
+  A.login = function (provider) {
+    provider = PROVIDERS[provider] ? provider : 'kakao';
+    var name = PROVIDERS[provider];
     if (!A.configured()) { SL.toast('계정 기능을 준비하고 있어요. 곧 열려요!', 3000); return; }
     try { sessionStorage.setItem('speakloop.after', /^#\/(start|privacy|terms|login)/.test(location.hash) ? '#/home' : (location.hash || '#/home')); } catch (e) { /* 무시 */ }
-    SL.toast('카카오 로그인으로 이동해요…', 4000);
+    SL.toast(name + ' 로그인으로 이동해요…', 4000);
     client().then(function (sb) {
-      return sb.auth.signInWithOAuth({ provider: 'kakao', options: { redirectTo: location.origin + location.pathname } });
+      var opt = { redirectTo: location.origin + location.pathname };
+      if (provider === 'google') opt.queryParams = { prompt: 'select_account' };   // 여러 구글 계정 중 고르게
+      return sb.auth.signInWithOAuth({ provider: provider, options: opt });
     }).then(function (r) { if (r && r.error) throw r.error; })
-      .catch(function () { SL.toast('카카오 로그인을 열지 못했어요. 잠시 뒤 다시 해 주세요.', 3500); });
+      .catch(function () { SL.toast(name + ' 로그인을 열지 못했어요. 잠시 뒤 다시 해 주세요.', 3500); });
   };
   function forgetLocal() {
     if (A.user) SL.store.remove('speakloop.state.u.' + A.user.id);
@@ -113,8 +144,8 @@
     (A.sb && !gone ? Promise.resolve(A.sb.auth.signOut({ scope: 'local' })) : Promise.resolve()).then(done, done);
   };
   document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('[data-kakao]');
-    if (b) { e.preventDefault(); A.login(); }
+    var b = e.target.closest && e.target.closest('[data-login]');
+    if (b) { e.preventDefault(); A.login(b.getAttribute('data-login')); }
   });
 
   /* ---------------- 시작: 세션이 있으면 계정 모드로 ---------------- */
@@ -136,7 +167,7 @@
         try { sessionStorage.removeItem('speakloop.after'); } catch (e) { /* 무시 */ }
       }
       if (!session) {
-        if (back) SL.toast(denied ? '카카오 로그인을 취소했어요' : '로그인하지 못했어요. 다시 해 주세요.', 3000);
+        if (back) SL.toast(denied ? '로그인을 취소했어요' : '로그인하지 못했어요. 다시 해 주세요.', 3000);
         return false;
       }
       return enter(session, back);
@@ -144,6 +175,7 @@
   }).then(function (on) {
     var m = takeFlash();
     if (m) setTimeout(function () { SL.toast(m, 3000); }, 300);
+    if (!on && A.enabled()) A.providers();   // 로그인 전: 켜진 로그인 방법을 미리 알아 둔다
     return on;
   });
 
@@ -307,15 +339,38 @@
 
   /* ================================================================ 화면 ================================================================ */
   var KAKAO_SVG = '<svg class="kakao-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.48 3 2 6.5 2 10.82c0 2.8 1.87 5.25 4.68 6.64l-.95 3.48c-.08.3.26.55.52.38l4.15-2.74c.52.06 1.05.1 1.6.1 5.52 0 10-3.5 10-7.86S17.52 3 12 3z"/></svg>';
-  UI.loginButton = function (label, cls) {
+  var GOOGLE_SVG = '<svg class="google-ico" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+  /* 로그인 버튼들: 켜진 방법만 (모르면 카카오만 먼저 보이고, 알게 되면 showProviders 가 고침) */
+  UI.loginButtons = function (cls) {
     if (!A.configured()) return '<p class="muted sm">🔜 내 녹음으로 쓰는 계정 기능을 곧 열어요.</p>';
-    return '<button class="btn kakao' + (cls ? ' ' + cls : '') + '" data-kakao>' + KAKAO_SVG + esc(label || '카카오로 시작하기') + '</button>';
+    var on = function (p) { return A.prov ? !!A.prov[p] : p === 'kakao'; };
+    return '<div class="login-btns' + (cls ? ' ' + cls : '') + '">' +
+      '<button class="btn kakao" data-login="kakao"' + (on('kakao') ? '' : ' hidden') + '>' + KAKAO_SVG + '카카오로 시작하기</button>' +
+      '<button class="btn google" data-login="google"' + (on('google') ? '' : ' hidden') + '>' + GOOGLE_SVG + 'Google로 시작하기</button>' +
+    '</div>';
   };
-  /* 로그인 전 화면 위의 안내 막대: 지금 보는 수업은 예시 */
+  /* 로그인 전 화면 위의 안내 막대: 지금은 미리 보기 (예시 수업) → 사용법 · 로그인 */
   UI.guestBar = function () {
     if (SL.mode !== 'public' || SL.local) return '';
-    return '<div class="demo-bar"><span>📌 지금 보는 수업은 <b>예시</b>예요. 내 녹음을 올리면 내 수업으로 만들어 드려요.</span>' +
-      (A.configured() ? '<button class="btn kakao sm" data-kakao>' + KAKAO_SVG + '시작하기</button>' : '') + '</div>';
+    return '<div class="demo-bar"><span>👀 <b>미리 보기</b> — 지금 보는 수업은 예시예요. 둘러보고 로그인하면 내 녹음으로 시작해요.</span>' +
+      '<span class="demo-acts"><a class="btn sm" href="#/guide">사용법</a>' +
+      (A.configured() ? '<a class="btn primary sm" href="#/login">로그인</a>' : '') + '</span></div>';
+  };
+
+  /* ---------------- #/login 로그인 (처음이면 바로 가입) ---------------- */
+  UI.loginScreen = function (view) {
+    view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/home">←</a><h1>로그인</h1>' +
+      '<p class="muted">내 계정으로 시작해요. 처음이면 바로 가입돼요.</p></header>' +
+      '<section class="card login-card">' +
+        '<ul class="plain login-gets">' +
+          '<li>📂 내 수업 녹음 · 대화 파일을 올리면 <b>받아 적기 · 발음 분석 · 교정 리포트</b>를 만들어요 (무료, 한 달 올리기 횟수가 정해져 있어요)</li>' +
+          '<li>🎁 처음 들어가면 내 계정에 <b>예시 수업 1개</b>를 넣어 드려요</li>' +
+          '<li>🔄 진도가 계정에 저장돼 폰 · PC 어디서나 이어져요</li>' +
+        '</ul>' + UI.loginButtons('big') +
+        '<p class="muted sm">처음 로그인하면 <a href="#/terms" data-legal="terms">이용약관</a> · <a href="#/privacy" data-legal="privacy">개인정보 처리방침</a> 동의를 받아요.</p>' +
+      '</section>' +
+      '<p class="center muted sm">아직 둘러보는 중이에요? <a href="#/guide">사용법 보기</a> · <a href="#/home">예시 둘러보기</a></p>';
+    A.providers();
   };
 
   /* ---------------- #/start 처음 동의 ---------------- */
@@ -366,6 +421,40 @@
     SL.openSheet('<div class="legal">' + SL.Legal.html(a.getAttribute('data-legal')) + '</div>');
   });
 
+  /* ---------------- 리포트 AI 고르기 (올릴 때마다, 마지막 고른 것을 기억) ----------------
+     값은 pipeline/report.py 의 API_MODELS 와 같아야 한다 (jobs.model check 도) */
+  var MODELS = [
+    ['haiku', '빠르게', 'Claude Haiku 5.5', '가장 빨라요. 핵심 교정 위주로 가볍게 짚어요.'],
+    ['sonnet', '균형 (추천)', 'Claude Sonnet 5.5', '속도와 꼼꼼함이 알맞아요. 처음이면 이걸로 해 보세요.'],
+    ['opus', '꼼꼼하게', 'Claude Opus 5.5', '가장 자세하게 써요. 시간이 조금 더 걸려요.']
+  ];
+  var MODEL_NAME = {};
+  MODELS.forEach(function (m) { MODEL_NAME[m[0]] = m[2]; });
+  var MODEL_KEY = 'speakloop.model';
+  function pickedModel() { var m = SL.store.get(MODEL_KEY); return MODEL_NAME[m] ? m : 'sonnet'; }
+  function modelPicker() {
+    var cur = pickedModel();
+    return '<fieldset class="model-pick"><legend>리포트 AI <a href="#/about" class="muted sm">무엇이 다른가요?</a></legend>' +
+      '<div class="rm-opts">' + MODELS.map(function (m) {
+        return '<label class="rm-opt"><input type="radio" name="report-model" value="' + m[0] + '"' + (m[0] === cur ? ' checked' : '') + '>' +
+          '<span><b>' + esc(m[1]) + '</b><small>' + esc(m[2].replace('Claude ', '')) + '</small></span></label>';
+      }).join('') + '</div>' +
+      '<p class="muted sm" data-model-desc>' + esc(MODELS.filter(function (m) { return m[0] === cur; })[0][3]) + ' 어느 것을 골라도 올리기 횟수는 1개씩이에요.</p></fieldset>';
+  }
+  function bindModelPicker(root) {
+    $$('input[name="report-model"]', root).forEach(function (r) {
+      r.onchange = function () {
+        SL.store.set(MODEL_KEY, r.value);
+        var m = MODELS.filter(function (x) { return x[0] === r.value; })[0];
+        $('[data-model-desc]', root).textContent = m[3] + ' 어느 것을 골라도 올리기 횟수는 1개씩이에요.';
+      };
+    });
+  }
+  function provBadge() {
+    var p = (A.user && A.user.app_metadata && A.user.app_metadata.provider) || 'kakao';
+    return '<span class="prov-badge ' + (p === 'google' ? 'google' : 'kakao') + '">' + esc(A.providerName(p)) + '</span>';
+  }
+
   /* ---------------- #/add 수업 추가 ---------------- */
   var AUDIO_EXT = ['mp3', 'm4a', 'wav', 'aac', 'ogg', 'opus', 'flac', 'webm', 'mp4', 'mov', '3gp', 'amr'];
   var TEXT_EXT = ['txt', 'vtt', 'srt'];
@@ -399,14 +488,15 @@
     '</ul>';
     if (!A.on()) {
       view.innerHTML = head + UI.guestBar() + '<section class="card">' +
-        '<div class="drop disabled"><div class="drop-ico">📂</div><b>녹음 · 대화 파일 올리기</b><span class="muted sm">카카오로 로그인하면 바로 올릴 수 있어요</span></div>' +
-        kinds + '<p class="muted sm">⏱ 한 수업에 보통 5~15분 걸려요. 올린 뒤 창을 닫아도 계속 처리돼요.</p>' +
-        UI.loginButton('카카오로 시작하기', 'big') + '</section>';
+        '<div class="drop disabled"><div class="drop-ico">📂</div><b>녹음 · 대화 파일 올리기</b><span class="muted sm">로그인하면 바로 올릴 수 있어요</span></div>' +
+        kinds + '<p class="muted sm">⏱ 한 수업에 보통 5~15분 걸려요. 올린 뒤 창을 닫아도 계속 처리돼요. <a href="#/guide">사용법 보기 →</a></p>' +
+        UI.loginButtons('big') + '</section>';
+      A.providers();
       return;
     }
     view.innerHTML = head +
       '<section class="card">' +
-        '<div data-quota class="quota"></div>' +
+        '<div data-quota class="quota"></div>' + modelPicker() +
         '<label class="drop" data-drop><input type="file" accept="audio/*,video/mp4,video/quicktime,video/webm,.mp3,.m4a,.wav,.aac,.ogg,.opus,.flac,.webm,.mp4,.mov,.3gp,.amr,.txt,.vtt,.srt,text/plain" multiple hidden data-file>' +
           '<div class="drop-ico">📂</div><b>녹음 · 대화 파일을 여기에 끌어다 놓기</b>' +
           '<span class="muted sm">또는 눌러서 고르기</span></label>' +
@@ -415,6 +505,7 @@
       '</section>' +
       '<div data-jobs></div>';
     var drop = $('[data-drop]', view), input = $('[data-file]', view);
+    bindModelPicker(view);
     input.onchange = function () { take(input.files); input.value = ''; };
     ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
     ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
@@ -427,7 +518,7 @@
       if (!s || !el) return;
       var left = Math.max(0, s.limit - s.used);
       el.innerHTML = '<span>이번 달 올리기 <b>' + s.used + '</b> / ' + s.limit + '</span>' +
-        (!s.open ? '<span class="red">지금은 점검 중이라 새로 받지 않아요</span>' :
+        (!s.open ? '<span class="amber">새 수업 올리기는 곧 열어요 — 그동안 예시 수업으로 연습해 보세요</span>' :
          s.full ? '<span class="red">이번 달 서비스 처리량이 다 찼어요</span>' :
          !left ? '<span class="amber">다음 달 1일에 다시 채워져요</span>' :
          !s.worker ? '<span class="amber">처리 컴퓨터가 잠시 쉬는 중 — 올려 두면 켜지는 대로 처리해요</span>' : '<span class="good-txt">바로 처리해요</span>');
@@ -456,7 +547,7 @@
     function send(file, kind, date, box) {
       box.innerHTML = '<div><b>' + esc(file.name) + '</b><div class="muted sm">' + esc(SL.fmtDate(date)) + ' 수업 · 올리는 중 <span data-p>0</span>%</div></div><div class="meter"><i data-m></i></div>';
       var job = null;
-      q(A.sb.rpc('request_upload', { p_date: date, p_kind: kind, p_name: file.name, p_size: file.size })).then(function (r) {
+      q(A.sb.rpc('request_upload', { p_date: date, p_kind: kind, p_name: file.name, p_size: file.size, p_model: pickedModel() })).then(function (r) {
         job = r;
         return put(r.path, file, function (p) {
           var n = Math.round(p * 100);
@@ -481,7 +572,7 @@
     function refresh() {
       clearTimeout(poll);
       if (!view.isConnected || !/^#\/add/.test(location.hash)) return;
-      q(A.sb.from('jobs').select('id,lesson_id,date,kind,file_name,status,step,steps_done,speaker,error,log,result,created_at')
+      q(A.sb.from('jobs').select('id,lesson_id,date,kind,file_name,model,status,step,steps_done,speaker,error,log,result,created_at')
         .in('status', ['queued', 'running', 'need_speaker', 'done', 'error']).order('created_at', { ascending: false }).limit(8)).then(function (jobs) {
         if (!view.isConnected || !/^#\/add/.test(location.hash)) return;
         jobs.forEach(function (j) {
@@ -542,7 +633,7 @@
       }).join('');
       var h = '<section class="card job st-' + j.status + '"><div class="job-h"><b>' + (j.kind === 'text' ? '💬 ' : '🎧 ') + esc(SL.fmtDate(String(j.date).slice(0, 10))) + ' 수업</b>' +
         '<span class="job-st">' + (STATUS[j.status] || j.status) + '</span></div>' +
-        '<div class="muted sm">' + esc(j.file_name || '') + '</div>';
+        '<div class="muted sm">' + esc(j.file_name || '') + (MODEL_NAME[j.model] ? ' · 리포트 ' + esc(MODEL_NAME[j.model]) : '') + '</div>';
       if (j.status !== 'done') h += '<ol class="job-steps">' + steps + '</ol>';
       if (j.status === 'queued') {
         var s = A.status || {};
@@ -609,14 +700,14 @@
   UI.accountCard = function () {
     if (!A.on()) {
       if (SL.mode !== 'public' || SL.local) return '';
-      return '<section class="card acct"><h3>👤 내 계정</h3><p class="muted sm">로그인하면 내 녹음 · 대화 파일로 수업을 만들고, 진도가 어느 기기에서나 이어져요.</p>' + UI.loginButton() + '</section>';
+      return '<section class="card acct"><h3>👤 내 계정</h3><p class="muted sm">로그인하면 내 녹음 · 대화 파일로 수업을 만들고, 진도가 어느 기기에서나 이어져요.</p>' + UI.loginButtons() + '</section>';
     }
     var st = (A.profile && A.profile.settings) || {}, s = A.status || {};
     var inp = function (k, label, ph, type) {
       return '<label class="set-row">' + label + ' <input ' + (type ? 'type="' + type + '" ' : '') + 'data-g="' + k + '" maxlength="40" value="' + esc(st[k] || '') + '" placeholder="' + esc(ph || '') + '"></label>';
     };
     return '<section class="card acct"><h3>👤 내 계정</h3>' +
-      '<p><span class="kakao-badge">카카오</span> <b>' + esc(A.nick() || '이름 없음') + '</b>' +
+      '<p>' + provBadge() + ' <b>' + esc(A.nick() || '이름 없음') + '</b>' +
         (s.limit ? ' <span class="muted sm">· 이번 달 올리기 ' + s.used + '/' + s.limit + '</span>' : '') + '</p>' +
       inp('goal_name', '목표', '예: 캐나다 어학연수 시작') +
       inp('goal_date', '목표 날짜', '', 'date') +
@@ -678,7 +769,17 @@
 
   /* ---------------- 수업 화면: 이 수업 지우기 ---------------- */
   UI.lessonTools = function (el, tr) {
-    if (!A.on()) return;
+    if (!A.on()) {
+      if (SL.mode !== 'public' || SL.local || !A.configured()) return;
+      var cta = document.createElement('section');
+      cta.className = 'card cta-card';
+      cta.innerHTML = '<h3>✨ 내 수업으로도 만들어 볼까요?</h3>' +
+        '<p class="muted sm">지금 본 건 예시 수업이에요. 로그인하고 내 수업 녹음이나 대화 파일을 올리면 이런 스크립트 · 발음 분석 · 리포트를 만들어 드려요.</p>' +
+        UI.loginButtons() + '<p class="muted sm"><a href="#/guide">사용법 보기 →</a></p>';
+      el.appendChild(cta);
+      A.providers();
+      return;
+    }
     var box = document.createElement('div');
     box.className = 'lesson-tools';
     box.innerHTML = '<button class="link-btn red" data-del>🗑 이 수업 지우기</button>';

@@ -78,9 +78,11 @@
       if (a.p_size > 50 * 1048576) throw 'too_big';
       var ext = (/\.([A-Za-z0-9]{1,5})$/.exec(a.p_name) || [])[1];
       if (!ext) throw 'bad_type';
+      var model = a.p_model == null ? 'sonnet' : a.p_model;
+      if (['haiku', 'sonnet', 'opus'].indexOf(model) < 0) throw 'bad_model';
       var jid = 'j' + Math.random().toString(16).slice(2, 10), lid = a.p_date + '-' + Math.random().toString(16).slice(2, 6);
       var path = UID + '/' + jid + '/source.' + ext.toLowerCase();
-      db.jobs.push({ id: jid, user_id: UID, lesson_id: lid, date: a.p_date, kind: a.p_kind, file_name: a.p_name, file_path: path, file_size: a.p_size, status: 'uploading', step: null, steps_done: [], speaker: null, speaker_answer: null, error: null, log: [], result: null, created_at: new Date().toISOString() });
+      db.jobs.push({ id: jid, user_id: UID, lesson_id: lid, date: a.p_date, kind: a.p_kind, file_name: a.p_name, file_path: path, file_size: a.p_size, model: model, status: 'uploading', step: null, steps_done: [], speaker: null, speaker_answer: null, error: null, log: [], result: null, created_at: new Date().toISOString() });
       return { job: jid, lesson_id: lid, path: path };
     },
     submit_job: function (db, a) {
@@ -134,7 +136,7 @@
         getSession: function () {
           var on = localStorage.getItem('speakloop.auth');
           if (/[?&]code=/.test(location.search)) { localStorage.setItem('speakloop.auth', '1'); on = '1'; history.replaceState(null, '', location.pathname + location.hash); }
-          return Promise.resolve({ data: { session: on ? { user: { id: UID, user_metadata: { name: '테스터' } }, access_token: 'tok' } : null }, error: null });
+          return Promise.resolve({ data: { session: on ? { user: { id: UID, user_metadata: { name: '테스터' }, app_metadata: { provider: 'kakao' } }, access_token: 'tok' } : null }, error: null });
         },
         onAuthStateChange: function () { return { data: { subscription: { unsubscribe: function () {} } } }; },
         signInWithOAuth: function (o) { window.__oauth = o; return Promise.resolve({ data: {}, error: null }); },
