@@ -57,40 +57,44 @@ Supabase (서울) ── 카카오 로그인 · Postgres + RLS · 비공개 저�
 - [x] 보안 점검 (`supabase db advisors`): 경고는 '로그인한 사용자가 부를 수 있는 SECURITY DEFINER 함수' 11개뿐 — 화면용 API 라 의도한 것이고, 함수마다 `auth.uid()` 로 본인만 처리
 - [x] 공개 키로 표 · 워커 함수 · 저장소를 읽을 수 없는 것 확인
 - [x] 예시 수업 올림 (`service.py seed-sample 2026-11-20`)
-- [x] `.env`: Supabase 주소 · 비밀 키 · DB 비밀번호 (git 제외)
-- [x] 사이트: Supabase 주소 · 공개 키 넣음, **`ACCOUNTS_OPEN: false`** (로그인 버튼 대신 '곧 열어요')
+- [x] `.env`: Supabase 주소 · 비밀 키 · DB 비밀번호 (git 제외). 카카오 · Claude API 키 자리는 비어 있음
+- [x] 사이트: Supabase 주소 · 공개 키 · 운영자(`SpeakLoop 운영자`) · 문의(`maesil.app@gmail.com`), **`ACCOUNTS_OPEN: false`** (로그인 버튼 대신 '곧 열어요')
+- [x] **실제 Supabase 로 처음부터 끝까지** (`tests/live/e2e.py`, 카카오 대신 익명 로그인을 잠깐 켬 · Claude API 는 가짜): 가입 → 동의 → 예시 수업 → 대화 파일 · 녹음 올리기 → 워커 → 나/상대 확인(서명 주소 ▶) → 완료 수업 재생 → 진도 저장 → 탈퇴 → 표 · 저장소 · 로그인 계정에 남은 것 없음. 모두 통과
+- [x] `supabase config push` 로 카카오 열쇠가 들어가는 것 확인 (시험 값으로 넣어 보고 다시 끔)
+- [x] 메뉴 막대 앱에 '☁️ 계정 서비스' 상태 줄 (꺼짐 · 기다리는 중 · 처리 중 · 연결 문제)
+- [x] 워커는 Claude API 키가 없으면 일감을 받지 않음 (받아 놓고 리포트에서 실패하지 않게)
 
-## 남은 것 — 운영자가 직접 (계정이 필요해서)
+## 남은 것 — 운영자가 직접 (본인 계정 · 본인 인증이 필요해서)
 
 ### 1. 카카오 앱 만들기 (developers.kakao.com)
 1. 내 애플리케이션 → **애플리케이션 추가하기**: 앱 이름 `SpeakLoop`, 회사명은 개인 이름.
-2. **앱 설정 → 플랫폼 → Web**: 사이트 도메인 `https://djaxodnjs1234.github.io`
+2. **앱 설정 → 플랫폼 → Web**: 사이트 도메인 `https://djaxodnjs1234.github.io` (미리 보기 시험도 하려면 `http://localhost:8000` 도)
 3. **제품 설정 → 카카오 로그인**: 활성화 ON, **Redirect URI** `https://szprsepdkieqcwhjopxe.supabase.co/auth/v1/callback`
-4. **앱 설정 → 비즈니스 → 개인 개발자 비즈 앱 전환** (본인 인증). Supabase 가 이메일 동의를 항상 요청하기 때문에 필요해요.
+4. **앱 설정 → 비즈니스 → 개인 개발자 비즈 앱 전환** (본인 인증). Supabase 가 이메일 동의(`account_email`)를 항상 요청하기 때문에 필요해요.
 5. **카카오 로그인 → 동의항목**: 닉네임 = 필수 동의, 프로필 사진 = 선택 동의, 카카오계정(이메일) = **선택 동의**.
 6. **카카오 로그인 → 보안 → Client Secret**: 코드 생성, 활성화 상태 '사용함'.
-7. **앱 설정 → 앱 키**의 **REST API 키**와 위 Client Secret 을 적어 둬요.
+7. 루트의 `.env` 에 넣기: `SUPABASE_AUTH_EXTERNAL_KAKAO_CLIENT_ID=` ← **앱 키 → REST API 키**, `SUPABASE_AUTH_EXTERNAL_KAKAO_SECRET=` ← Client Secret.
 
-### 2. Supabase 대시보드에 카카오 넣기
-Authentication → Sign In / Providers → **Kakao**: Enable, REST API Key = 카카오 REST API 키, Client Secret Code = Client Secret,
-**Allow users without an email = ON** → Save.
+### 2. Claude API 키
+https://platform.claude.com/settings/keys → 새 키 → 루트의 `.env` 의 `ANTHROPIC_API_KEY=` 에 붙여 넣기.
+Billing 에서 크레딧을 넣고 **월 사용 한도**(예: $50)를 걸어 두세요. (서비스 워커는 계속 켜 두는 것이라 브라우저 로그인 대신 키를 써요)
 
-### 3. Claude API 키
-console.anthropic.com → API Keys → 새 키 → 루트의 `.env` 의 `ANTHROPIC_API_KEY=` 에 붙여 넣기.
-Billing → **월 사용 한도**(예: $50) 설정.
-
-### 4. 운영자 정보
-`docs/js/core.js` 의 `OPERATOR`(이름 또는 운영자명) · `CONTACT`(문의 이메일). 개인정보 처리방침 · 약관에 나와요 (비어 있으면 '연락처 준비 중').
-
-### 5. 열기
-1. 메뉴 막대 SpeakLoop → 끄기 → 다시 켜기 (studio.py 가 `.env` 를 읽고 서비스 워커를 켬). `uv run pipeline/service.py status` 에서 '워커 마지막 신호'가 지금 시각이면 OK.
-2. 미리 보기에서 시험: `docs/js/core.js` 의 `ACCOUNTS_OPEN: true` → `uv run pipeline/serve.py` → http://localhost:8000 → 카카오 로그인 → 동의 → 예시 수업 → 짧은 녹음 올리기 → 나/상대 확인 → 리포트.
-3. `docs/sw.js` 의 `VERSION` 을 올리고 커밋 · 푸시 → 공개 사이트에 로그인 버튼이 생겨요.
+### 3. 열기 (1 · 2 를 마치면 Claude Code 에게 "열어줘" 라고 하면 돼요)
+1. `supabase/config.jsonc` 의 `auth` 에 카카오를 더함 (열쇠는 `.env` 에서 읽음):
+   ```jsonc
+   "external": { "kakao": { "enabled": true, "email_optional": true,
+     "client_id": "env(SUPABASE_AUTH_EXTERNAL_KAKAO_CLIENT_ID)", "secret": "env(SUPABASE_AUTH_EXTERNAL_KAKAO_SECRET)" } }
+   ```
+   → `set -a; source .env; set +a; supabase config diff` 로 확인 → `supabase config push`.
+   `email_optional: true` 가 대시보드의 'Allow users without an email' 이에요.
+2. 메뉴 막대 SpeakLoop → 끄기 → 다시 켜기 (studio.py 가 `.env` 를 읽고 워커를 켬). 메뉴에 '☁️ 계정 서비스: 켜짐', `uv run pipeline/service.py status` 에 경고가 없으면 OK.
+3. 미리 보기에서 시험: `docs/js/core.js` 의 `ACCOUNTS_OPEN: true` → `uv run pipeline/serve.py` → http://localhost:8000 → 카카오 로그인 → 동의 → 예시 수업 → 짧은 녹음 올리기 → 나/상대 확인 → 리포트 (진짜 리포트 1개 ≈ $0.4).
+4. `docs/sw.js` 의 `VERSION` 을 올리고 커밋 · 푸시 → 공개 사이트에 카카오 로그인 버튼이 생겨요.
 
 ### 출시 전에 한 번 더
 - 예시 수업에 **선생님 목소리**가 나와요. 공개 사이트 · 새 계정 예시로 쓰는 것을 선생님께 알리고 동의를 받아 두세요 (안 되면 `seed-sample` 로 다른 수업, 공개 사이트의 수업도 바꾸기).
 - 이름: App Store 에 같은 이름 'SpeakLoop' 앱이 있어요. 상표를 확인하거나 이름을 바꿀지 정해요.
-- Mac: 전원 연결 시 잠자기 끄기(시스템 설정 → 배터리/에너지), 메뉴 막대 앱 로그인 항목 켜기.
+- Mac: 전원 연결 시 잠자기 끄기(시스템 설정 → 배터리/에너지), 메뉴 막대 앱 '로그인할 때 자동으로 켜기'.
 
 ## 운영
 
@@ -112,3 +116,4 @@ Billing → **월 사용 한도**(예: $50) 설정.
 - `tests/sql`: 마이그레이션 + RLS · 동의 · 한도 · 지우기 · 탈퇴 (46개 확인)
 - `tests/worker`: 가짜 Supabase · 가짜 Claude API 로 대화 파일 · 녹음 작업을 끝까지 (녹음은 실제 Whisper · 화자 구분 · 발음 분석)
 - `tests/ui`: Chrome 으로 로그인 전 화면, 가짜 supabase-js 로 계정 화면 전체 흐름
+- `tests/live`: **실제 Supabase** 에서 처음부터 끝까지 (익명 로그인을 잠깐 켰다가 끄고, 시험 계정은 지움 · Claude API 는 가짜)

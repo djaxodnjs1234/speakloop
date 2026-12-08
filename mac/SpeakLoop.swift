@@ -170,6 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let b = item.button else { return }
         let active = jobs.filter { ["queued", "running", "need_speaker"].contains($0["status"] as? String ?? "") }
         let needs = active.contains { ($0["status"] as? String) == "need_speaker" }
+        let svcBusy = (ping?["service"] as? JSON)?["job"] is String   // 카카오 계정 사용자의 수업을 처리 중
         var symbol = "waveform"
         if gaveUp { symbol = "exclamationmark.triangle" } else if ping == nil && studio == nil && !external { symbol = "waveform.slash" }
         let img = NSImage(systemSymbolName: symbol, accessibilityDescription: "SpeakLoop")
@@ -177,7 +178,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         b.image = img
         b.appearsDisabled = ping == nil && !gaveUp
         b.imagePosition = .imageLeading
-        b.title = needs ? " 확인 필요" : active.isEmpty ? "" : " 처리 중"
+        b.title = needs ? " 확인 필요" : (active.isEmpty && !svcBusy) ? "" : " 처리 중"
         b.toolTip = "SpeakLoop"
         buildMenu(active: active)
     }
@@ -215,6 +216,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(.separator())
         add(aiLine(), #selector(openSetup))
+        if let sl = serviceLine() { add(sl, #selector(openLog)) }
         menu.addItem(.separator())
         let login = add("로그인할 때 자동으로 켜기", #selector(toggleLogin))
         login.state = loginItemOn() ? .on : .off
@@ -248,6 +250,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func openApp() { open(localURL) }
     @objc func openAdd() { open(localURL + "#/add") }
     @objc func openSetup() { open(localURL + "#/setup") }
+
+    // 카카오 계정 서비스 워커 (service.py, 사이트 주인 Mac 만) — 운영은 notes/launch.md
+    func serviceLine() -> String? {
+        guard (ping?["mode"] as? String) == "owner", let s = ping?["service"] as? JSON else { return nil }
+        if (s["configured"] as? Bool) != true { return "☁️ 계정 서비스: 꺼짐 (.env 설정 전)" }
+        if let job = s["job"] as? String { return "☁️ 계정 서비스: 수업 처리 중 (\(job))" }
+        if let e = s["error"] as? String, e.hasPrefix("연결 문제") { return "⚠️ 계정 서비스: 연결 문제 (다시 시도 중)" }
+        let n = s["done"] as? Int ?? 0
+        return "☁️ 계정 서비스: 켜짐" + (n > 0 ? " · 켠 뒤 \(n)개 처리" : " · 기다리는 중")
+    }
     @objc func openLog() { NSWorkspace.shared.open(URL(fileURLWithPath: logPath)) }
     @objc func retryStart() { starts = []; gaveUp = false; startStudio(); draw() }
     @objc func openPair() {

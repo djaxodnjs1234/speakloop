@@ -8,6 +8,7 @@
 | `worker/` | 메모리 속 가짜 Supabase + 가짜 Claude API(`fake_anthropic.py`)로 `pipeline/service.py` 워커가 대화 파일 · 녹음 작업을 끝까지 처리하는지 (녹음은 실제 Whisper · 화자 구분 · 발음 분석을 돌려 몇 분 걸림, `--no-audio` 로 건너뜀) | `uv run python tests/worker/test_worker.py [--no-audio]` |
 | `ui/guest.py` | 로그인 전(공개 사이트) 화면 | `uv run pipeline/serve.py 8791` 을 켠 채로 `uv run --with playwright python tests/ui/guest.py` |
 | `ui/account.py` | 가짜 supabase-js(`fake_supabase.js`)로 계정 모드: 로그인하고 돌아옴 → 동의 → 예시 수업 → 진도 저장 → 올리기 → 나/상대 확인 → 완료 수업 → 설정 → 수업 지우기 → 로그아웃 → 탈퇴 | 위와 같이 서버를 켠 채로 `uv run --with playwright python tests/ui/account.py` |
+| `live/e2e.py` | **실제 Supabase** 에서: 익명 로그인을 잠깐 켜고 화면에서 가입 → 동의 → 예시 수업 → 대화 파일 · 녹음 올리기(실제 저장소) → 워커(`service.py once`, 가짜 Claude API) → 나/상대 확인 → 완료 수업 재생 → 탈퇴 → 표 · 저장소 · 로그인 계정에 남은 것이 없는지. 끝나면(실패해도) 익명 로그인을 끄고 시험 계정을 지움. `.env` 와 `supabase link` 가 필요 | 서버를 켠 채로 `uv run --with playwright python tests/live/e2e.py [--no-audio]` |
 
 - 화면 시험은 이 Mac 의 Google Chrome 을 씁니다(`channel="chrome"`). 스크린샷은 임시 폴더의 `speakloop-shots/` 에 남아요.
 - 워커 시험은 `pipeline/profile`(주인 목소리 프로필)을 건드리지 않는지도 확인해요. 작업 폴더는 임시 폴더에 만들어요.

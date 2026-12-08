@@ -101,7 +101,7 @@
   function forgetLocal() {
     if (A.user) SL.store.remove('speakloop.state.u.' + A.user.id);
   }
-  A.logout = function (msg) {
+  A.logout = function (msg, gone) {   // gone: 탈퇴로 서버 세션이 이미 없음 → 이 기기 것만 지움
     A.leaving = true;
     var done = function () {
       forgetLocal();
@@ -110,7 +110,7 @@
       location.replace(location.pathname + '#/home');
       location.reload();
     };
-    (A.sb ? Promise.resolve(A.sb.auth.signOut({ scope: 'local' })) : Promise.resolve()).then(done, done);
+    (A.sb && !gone ? Promise.resolve(A.sb.auth.signOut({ scope: 'local' })) : Promise.resolve()).then(done, done);
   };
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-kakao]');
@@ -671,7 +671,7 @@
       }).catch(function () { /* 무시 */ }).then(function () {
         return q(A.sb.rpc('delete_account'));
       }).then(function () {
-        A.logout('탈퇴했어요. 그동안 고마웠어요 🙏');
+        A.logout('탈퇴했어요. 그동안 고마웠어요 🙏', true);
       }, function (e) { SL.toast('탈퇴하지 못했어요: ' + errText(e), 4000); });
     };
   };

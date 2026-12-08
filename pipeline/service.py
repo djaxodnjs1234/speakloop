@@ -435,6 +435,8 @@ def worker_loop(stop: threading.Event | None = None, once: bool = False) -> None
         try:
             rows = sb.rpc("claim_job", {"p_worker": wid}) or []
             STATE["seen"], backoff = now(), POLL
+            if str(STATE["error"] or "").startswith("연결 문제"):
+                STATE["error"] = None
             if rows:
                 run_job(sb, rows[0], wid)
                 if once:
