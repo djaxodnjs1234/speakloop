@@ -11,7 +11,7 @@ UI 문구에 특정 나라 선생님 · 주인의 개인 정보를 넣지 않는
   - 중간 결과는 `work/<날짜>/`에 캐시한다: whisper.json, diar.json, meta.json(나=화자 번호), speakers.npz
   - `--force`를 주면 다시 만든다.
 - `docs/`: GitHub Pages로 나가는 정적 웹앱. 빌드·프레임워크가 없고 전역 `window.SL`을 쓴다.
-  - 스크립트 순서: patterns.js → core → voice → recorder → practice → player → studio → backup → remote → legal → account → app
+  - 스크립트 순서: patterns.js → core → voice → recorder → practice → player → studio → backup → remote → legal → account → tour → app
   - 첫 화면은 `SL.Account.ready`(내 PC 확인 → 카카오 세션 확인) 뒤에 그린다.
   - 기록 탭 내보내기/가져오기(`js/backup.js`): zip 하나에 진도 + 내 녹음(IndexedDB). 개인 모드 스튜디오에서만 수업(`lessons/<id>/*.json`, `media/<id>.m4a`)과 설정까지 담고, 가져올 때 수업은 `/api/restore` → `pipeline/backup.py`가 풀어 `index.rebuild()`. 예전 진도 `.json`도 가져올 수 있다.
 - **내 PC 모드(스튜디오)**: `pipeline/studio.py`가 127.0.0.1:8765에서 `docs/`와 `/api/*`를 함께 연다.
@@ -32,6 +32,7 @@ UI 문구에 특정 나라 선생님 · 주인의 개인 정보를 넣지 않는
   - 프런트는 `SL.mode`('public'|'owner'|'personal')와 `SL.studio.settings`(D-day·수업 설명·리포트 AI)를 쓴다.
 - **서비스 (로그인 계정: 카카오 · Google)** — 정한 것 · 출시 순서 · 운영은 `notes/launch.md`.
   - Supabase(서울, ref `szprsepdkieqcwhjopxe`): `supabase/migrations/*.sql`(표 · RLS · RPC · 저장소 규칙), `supabase/config.jsonc`(로그인 설정, 꼭 필요한 것만 — 올리기 전에 `set -a; source .env; set +a; supabase config diff`). 로그인 열쇠는 `.env` 에서 `env()` 로 읽는다.
+  - 로그인 전: 주소 없이 열면 첫 화면 `#/intro`(app.js `intro()`) → **1분 둘러보기** `docs/js/tour.js`(`SL.Tour`, `[data-tour]` · `#/tour`): 예시 수업의 실제 화면을 단계마다 옮겨 다니며 한 곳을 밝혀 설명(단계 `T.steps()` — 화면 구조를 바꾸면 여기 선택자도). 홈의 환영 카드는 로그인 전에는 안 나옴.
   - 화면: `docs/js/account.js`(`SL.Account` 로그인 · 켜진 로그인 방법 `providers()` · 세션 · 계정 데이터로 `SL.data` 바꿔 끼우기 · 진도 저장, `SL.AccountUI` 로그인 #/login · 동의 #/start · 올리기 #/add(리포트 모델 `MODELS`) · 내 계정 카드 · 수업 지우기 · 미리 보기 막대), `docs/js/legal.js`(#/privacy · #/terms), 사용법 `guide()`(app.js #/guide).
     - `SL.mode='account'`. 화면은 표를 읽기만 하고 쓰기는 모두 RPC. 수업 음성은 `SL.data.media(lid)`(약속)로 받는다 — `'media/'+lid`를 직접 적지 않는다.
     - 설정: `docs/js/core.js`의 `SUPABASE_URL` · `SUPABASE_KEY`(공개 키) · `ACCOUNTS_OPEN`(로그인 열기) · `OPERATOR` · `CONTACT` · `KAKAO_CHANNEL`(문의용 카카오톡 채널). secret key 는 절대 화면에 넣지 않는다.

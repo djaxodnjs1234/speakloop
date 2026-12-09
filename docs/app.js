@@ -3,6 +3,7 @@
    #/home · #/welcome(처음 안내) · #/about(사용한 모델) · #/install(내 Mac에 설치하기)
    #/add(수업 추가: 카카오 계정 · 내 PC) · #/setup(시작하기·스튜디오 설정, 내 PC) · #/lessons · #/lesson/<id>[/<줄>|/report|/pron] · #/practice · #/sounds · #/sound/<패턴> · #/stats
    #/start(처음 동의, 계정) · #/login(로그인: 카카오 · Google) · #/guide(사용법) · #/privacy · #/terms
+   로그인 전(공개 사이트): 주소 없이 열면 첫 화면 #/intro → '1분 둘러보기'(js/tour.js, #/tour) · 로그인 · 그냥 둘러보기(#/home)
    ========================================================= */
 (function (SL) {
   'use strict';
@@ -25,7 +26,8 @@
   /* ---------------- 처음 온 사람을 위한 안내 ---------------- */
   // 이 브라우저에서 처음 열었을 때와 #/welcome 으로 열었을 때 홈 맨 위에 보여 준다.
   // 로그인 전: 예시 수업으로 둘러보기 → 사용법 → 로그인(카카오 · Google) · 로그인 뒤: 예시 수업 → 내 녹음 올리기
-  var DEMO_LESSON = '2026-11-20';   // 둘러보기에서 먼저 보여 줄 예시 수업 (리포트가 잘 나온 수업)
+  var DEMO_LESSON = SL.DEMO_LESSON = '2026-11-20';   // 둘러보기에서 먼저 보여 줄 예시 수업 (리포트가 잘 나온 수업)
+  function guest() { return SL.mode === 'public' && !SL.local; }   // 로그인 전 공개 사이트
   function welcomeCard(lessons) {
     var acct = SL.mode === 'account';
     var pick = lessons.filter(function (l) { return acct ? l.sample : l.id === DEMO_LESSON; })[0] || lessons[lessons.length - 1];
@@ -68,13 +70,36 @@
     }).catch(function () { /* 스튜디오가 꺼짐 */ });
   }
 
+  /* ---------------- 첫 화면 (로그인 전, #/intro) ---------------- */
+  // 설명 글 대신: 한 줄 소개 → '1분 둘러보기'(실제 화면을 옮겨 다니며) → 바로 로그인 · 그냥 둘러보기
+  function intro() {
+    tab('');
+    view.innerHTML = '<section class="intro">' +
+      '<div class="intro-logo"><img src="icons/icon-192.png" alt=""><b>SpeakLoop</b></div>' +
+      '<h1>영어 수업,<br>올리기만 하면 복습이 돼요</h1>' +
+      '<p class="intro-sub">수업 녹음이나 대화 파일 하나로 받아 적기 · 교정 리포트 · 발음 연습까지</p>' +
+      '<ol class="intro-flow" aria-label="하는 일">' +
+        '<li><span aria-hidden="true">🎙</span>수업 녹음</li>' +
+        '<li><span aria-hidden="true">📝</span>받아 적기 · 교정</li>' +
+        '<li><span aria-hidden="true">🔁</span>발음 연습</li>' +
+      '</ol>' +
+      '<button class="btn primary big intro-tour" data-tour>▶ 1분 둘러보기</button>' +
+      '<p class="intro-hint">예시 수업의 실제 화면을 옮겨 다니며 보여 드려요</p>' +
+      (SL.Account.configured() ? '<div class="intro-or"><span>바로 시작하기</span></div>' + SL.AccountUI.loginButtons('big') : '') +
+      '<a class="intro-skip" href="#/home">그냥 둘러볼게요 →</a>' +
+      '<p class="intro-foot"><a href="#/guide">사용법</a> · <a href="#/privacy">개인정보 처리방침</a> · <a href="#/terms">이용약관</a>' +
+        (SL.CONFIG.KAKAO_CHANNEL ? ' · <a href="' + esc(SL.CONFIG.KAKAO_CHANNEL) + '" target="_blank" rel="noopener">문의</a>' : '') + '</p>' +
+    '</section>';
+    SL.Account.providers();
+  }
+
   /* ---------------- 홈 ---------------- */
   function home(showWelcome) {
     tab('home');
     Promise.all([SL.data.lessons(), SL.data.deck()]).then(function (r) {
       var lessons = r[0], deck = r[1], q = SL.Practice.queue(deck), latest = lessons[0];
       var personal = SL.mode === 'personal', acct = SL.mode === 'account';
-      var welcome = !personal && (showWelcome || (acct ? !SL.state.acctWelcomed : !SL.state.welcomed));
+      var welcome = !personal && !guest() && (showWelcome || (acct ? !SL.state.acctWelcomed : !SL.state.welcomed));
       var agg = SL.aggregatePatterns(lessons, 3);
       var weak = Object.keys(agg).filter(function (k) { return agg[k].n >= 8 && agg[k].err > 0; })
         .sort(function (a, b) { return agg[b].rate - agg[a].rate; }).slice(0, 3);
@@ -370,6 +395,7 @@
     var step = function (title, body, ex) { return '<li><h3>' + title + '</h3><p>' + body + '</p>' + (ex || '') + '</li>'; };
     view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/home">←</a><h1>📖 사용법</h1>' +
       '<p class="muted">영어 수업을 녹음해서 올리면, 다시 듣고 · 고칠 점을 보고 · 따라 말하며 연습할 수 있게 만들어 줘요.</p></header>' +
+      (acct ? '' : '<button class="btn primary big guide-tour" data-tour>▶ 1분 둘러보기 <small>실제 화면으로</small></button>') +
       SL.AccountUI.guestBar() +
       '<section class="card"><ol class="guide-steps">' +
         step('수업을 녹음해요', '화상영어 · 전화영어 · 회화 수업을 녹음해요. 줌 · 팀즈의 녹화나 폰 녹음기면 충분해요. ' +
@@ -496,13 +522,14 @@
 
   /* ---------------- 라우터 ---------------- */
   function route() {
-    var h = location.hash.replace(/^#\/?/, '') || 'home', qi = h.indexOf('?'), query = qi >= 0 ? h.slice(qi + 1) : '';
+    var h = location.hash.replace(/^#\/?/, '') || (guest() ? 'intro' : 'home'), qi = h.indexOf('?'), query = qi >= 0 ? h.slice(qi + 1) : '';
     if (qi >= 0) h = h.slice(0, qi);
     var parts = h.split('/');
     SL.closeSheet();
     if (parts[0] !== 'lesson') SL.Player.destroy();
     SL.Clip.stop(); SL.Voice.stop();
     document.body.classList.toggle('in-lesson', parts[0] === 'lesson');
+    document.body.classList.toggle('on-intro', parts[0] === 'intro' && guest());
     window.scrollTo(0, 0);
     // 카카오 계정: 동의 전에는 동의 화면만 (약관 · 처리방침은 읽을 수 있게)
     if (SL.Account.needAgree() && ['start', 'privacy', 'terms'].indexOf(parts[0]) < 0) { tab(''); return SL.AccountUI.startScreen(view); }
@@ -512,7 +539,9 @@
         tab('lessons');
         if (parts[2] === 'report' || parts[2] === 'pron') return SL.Player.open(view, parts[1], { line: null, pane: parts[2] });
         return SL.Player.open(view, parts[1], { line: parts[2] != null ? +parts[2] : null, pane: parts[2] != null ? 'script' : null });
-      case 'welcome': return home(true);
+      case 'welcome': return guest() ? intro() : home(true);
+      case 'intro': if (guest()) return intro(); location.replace('#/home'); return;
+      case 'tour': if (guest()) return SL.Tour.start(); location.replace('#/home'); return;
       case 'add':
         tab('lessons');
         // 이 Mac(스튜디오) · 연결한 Mac 이 있으면 Mac 으로 올리기, 아니면 카카오 계정으로 올리기

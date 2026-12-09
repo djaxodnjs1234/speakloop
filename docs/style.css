@@ -520,3 +520,53 @@ h3 .chk { margin-left: 4px; }
 .key-more ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.55; color: var(--text-2); }
 .key-note { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: var(--amber-soft); font-size: .88rem; line-height: 1.5; }
 .no-report .btn { margin-top: 6px; }
+
+/* ---------- 첫 화면 (로그인 전, #/intro) ---------- */
+body.on-intro .tabbar { display: none; }
+body.on-intro .view { margin-left: auto; margin-right: auto; }
+.intro { max-width: 440px; margin: 0 auto; padding: 36px 6px 28px; text-align: center; }
+.intro-logo { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1.15rem; }
+.intro-logo img { width: 40px; height: 40px; border-radius: 11px; }
+.intro h1 { font-size: 1.75rem; line-height: 1.32; margin: 26px 0 10px; letter-spacing: -.02em; }
+.intro-sub { color: var(--text-2); margin: 0 auto 22px; max-width: 320px; line-height: 1.55; }
+.intro-flow { list-style: none; padding: 0; margin: 0 0 26px; display: flex; gap: 14px; }
+.intro-flow li { flex: 1; position: relative; background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); padding: 14px 4px 12px; font-size: .84rem; font-weight: 700; line-height: 1.35; }
+.intro-flow li span { display: block; font-size: 1.7rem; margin-bottom: 6px; }
+.intro-flow li + li::before { content: '›'; position: absolute; left: -12px; top: 50%; transform: translateY(-50%); color: var(--text-2); font-size: 1.1rem; }
+.intro-tour { width: 100%; font-size: 1.12rem; padding: 16px 20px; }
+.intro-hint { color: var(--text-2); font-size: .85rem; margin: 8px 0 0; }
+.intro-or { display: flex; align-items: center; gap: 10px; margin: 24px 0 2px; color: var(--text-2); font-size: .85rem; }
+.intro-or::before, .intro-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.intro-skip { display: inline-block; margin-top: 16px; color: var(--text-2); font-size: .95rem; }
+.intro-foot { margin-top: 30px; font-size: .8rem; color: var(--text-2); }
+.intro-foot a { color: var(--text-2); }
+.guide-tour { width: 100%; margin-bottom: 12px; }
+.guide-tour small { font-weight: 500; opacity: .85; margin-left: 4px; }
+
+/* ---------- 1분 둘러보기 (js/tour.js) ---------- */
+.tour { position: fixed; inset: 0; z-index: 75; pointer-events: none; }
+.tour-block { position: absolute; inset: 0; pointer-events: auto; transition: background .25s; }
+.tour.no-spot .tour-block { background: rgba(12,14,24,.62); }
+.tour-spot { position: absolute; border-radius: 14px; box-shadow: 0 0 0 200vmax rgba(12,14,24,.62); outline: 3px solid var(--brand-2); outline-offset: 0; pointer-events: none;
+  transition: top .35s ease, left .35s ease, width .35s ease, height .35s ease; }
+.tour-bub { position: absolute; top: 40%; left: 10px; width: min(360px, calc(100vw - 20px)); background: var(--surface); color: var(--text); border-radius: 16px;
+  box-shadow: 0 14px 44px rgba(0,0,0,.32); padding: 12px 14px; pointer-events: auto; transition: top .3s ease, left .3s ease; }
+.tour-segs { display: flex; gap: 4px; margin-bottom: 8px; }
+.tour-segs i { flex: 1; height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+.tour-segs i.done { background: var(--brand); }
+.tour-segs b { display: block; height: 100%; width: 0; background: var(--brand); }
+.tour-head { display: flex; align-items: center; justify-content: space-between; }
+.tour-n { font-size: .76rem; font-weight: 700; color: var(--text-2); }
+.tour-x { border: 0; background: none; color: var(--text-2); font-size: 1.05rem; line-height: 1; padding: 4px 6px; cursor: pointer; }
+.tour-bub h3 { margin: 2px 0 4px; font-size: 1.1rem; }
+.tour-bub p { margin: 0 0 10px; font-size: .95rem; line-height: 1.5; }
+.tour-red { color: var(--bad); }
+.tour-acts { display: flex; align-items: center; gap: 6px; }
+.tour-sp { flex: 1; }
+.tour-pause { min-width: 40px; }
+.tour-bub.is-end { width: min(380px, calc(100vw - 20px)); padding: 18px 16px 14px; }
+.tour-end { text-align: center; position: relative; }
+.tour-end .tour-x { position: absolute; top: -8px; right: -6px; }
+.tour-emoji { font-size: 2.2rem; }
+.tour-end .tour-acts { margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .tour-spot, .tour-bub, .tour-block { transition: none; } }

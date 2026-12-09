@@ -357,7 +357,7 @@
   UI.guestBar = function () {
     if (SL.mode !== 'public' || SL.local) return '';
     return '<div class="demo-bar"><span>👀 <b>미리 보기</b> — 지금 보는 수업은 예시예요. 둘러보고 로그인하면 내 녹음으로 시작해요.</span>' +
-      '<span class="demo-acts"><a class="btn sm" href="#/guide">사용법</a>' +
+      '<span class="demo-acts"><button class="btn sm" data-tour>▶ 1분 둘러보기</button>' +
       (A.configured() ? '<a class="btn primary sm" href="#/login">로그인</a>' : '') + '</span></div>';
   };
 

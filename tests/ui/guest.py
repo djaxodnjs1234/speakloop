@@ -1,4 +1,5 @@
-"""로그인 전(공개 사이트) 화면 시험: 미리 보기 → 사용법 → 로그인 흐름, 콘솔 오류 없이 각 화면이 그려지는지, 예시 안내 · 약관.
+"""로그인 전(공개 사이트) 화면 시험: 첫 화면(#/intro) → 1분 둘러보기(실제 화면을 옮겨 다님) → 미리 보기 → 사용법 → 로그인 흐름,
+콘솔 오류 없이 각 화면이 그려지는지, 예시 안내 · 약관.
 켜진 로그인 방법(/auth/v1/settings)과 로그인 이동(/auth/v1/authorize)은 가로채서 실제 Supabase · 카카오 · Google 로 가지 않는다."""
 import json
 import sys
@@ -45,25 +46,74 @@ with sync_playwright() as p:
         page.wait_for_selector(wait, timeout=8000)
         page.wait_for_timeout(400)
 
-    go("#/home")
+    # ---------- 첫 화면: 주소 없이 열면 홈이 아니라 #/intro
+    page.goto(BASE)
+    page.wait_for_selector(".intro", timeout=8000)
+    page.wait_for_timeout(400)
     t = page.inner_text("#view")
-    ok("SpeakLoop 둘러보기" in t and "예시" in t, "홈: 둘러보기 안내")
-    ok("필리핀" not in page.content(), "홈: '필리핀' 문구 없음")
-    ok("D-" not in page.inner_text(".hero"), "홈: D-day 없음 (공개 사이트)")
-    ok(page.locator(".wl-guide").count() == 1, "홈: 사용법 보기 버튼")
-    ok(page.is_visible(".wl-cta [data-login=kakao]") and not page.is_visible(".wl-cta [data-login=google]"),
-       "홈: 켜진 로그인만 (카카오 O · Google 꺼짐 X)")
-    page.screenshot(path=str(OUT / "guest_home.png"), full_page=True)
-    page.click("[data-welcome-close]")
+    ok("올리기만 하면 복습이 돼요" in t and page.locator(".intro-flow li").count() == 3, "첫 화면: 한 줄 소개 · 하는 일 3가지")
+    ok(not page.is_visible(".tabbar"), "첫 화면: 아래 메뉴 숨김")
+    ok(page.is_visible(".intro [data-tour]") and "1분 둘러보기" in page.inner_text(".intro [data-tour]"), "첫 화면: 1분 둘러보기 버튼")
+    ok(page.is_visible(".intro [data-login=kakao]") and not page.is_visible(".intro [data-login=google]"),
+       "첫 화면: 켜진 로그인만 (카카오 O · Google 꺼짐 X)")
+    ok(page.locator(".intro-skip[href='#/home']").count() == 1 and page.locator(".intro-foot a[href='#/privacy']").count() == 1
+       and page.locator(".intro-foot a[href='#/terms']").count() == 1, "첫 화면: 그냥 둘러보기 · 처리방침 · 약관")
+    ok("필리핀" not in page.content(), "'필리핀' 문구 없음")
+    page.screenshot(path=str(OUT / "guest_intro.png"))
+
+    # ---------- 1분 둘러보기: 실제 화면을 옮겨 다니며 한 곳씩 밝힘
+    n = page.evaluate("SL.Tour.steps().length")
+    ok(5 <= n and n * page.evaluate("SL.Tour.STEP_MS") <= 60000, f"둘러보기: {n}단계 · 1분 안")
+    page.click(".intro [data-tour]")
+    want = page.evaluate("SL.Tour.steps().map(function (s) { return s.go; })")
+    page.wait_for_function("SL.Tour.index() === 0")
+    page.wait_for_selector(".tour-spot:not([hidden])", timeout=9000)
+    ok(page.evaluate("location.hash") == want[0] and page.is_visible(".tabbar"), "1단계: 수업 목록으로 옮겨 감 (메뉴 다시 보임)")
+    page.wait_for_function("SL.Tour.index() === 1", timeout=10000)
+    ok(True, "시간이 지나면 저절로 다음 단계")
+    seen = []
+    for i in range(1, n):
+        page.wait_for_function(f"SL.Tour.index() === {i}")
+        page.wait_for_selector(".tour-spot:not([hidden])", timeout=9000)
+        page.wait_for_timeout(500)
+        g = page.evaluate("""() => { const s = document.querySelector('.tour-spot').getBoundingClientRect(), b = document.querySelector('.tour-bub').getBoundingClientRect();
+          return { hash: location.hash, w: s.width, h: s.height, cover: !(b.bottom <= s.top || b.top >= s.bottom || b.right <= s.left || b.left >= s.right) }; }""")
+        seen.append(g["hash"] == want[i] and g["w"] > 40 and g["h"] > 30 and not g["cover"])
+        if i == 1:
+            ok(page.locator(".tour-bub [data-tour-act]").count() == 1, "2단계: '이 문장 듣기' 버튼")
+            page.click("[data-tour-act]")
+            page.wait_for_timeout(300)
+            ok(page.get_attribute("[data-tour-pause]", "aria-label") == "계속", "듣기를 누르면 둘러보기가 멈춤")
+            page.screenshot(path=str(OUT / "guest_tour_script.png"))
+        page.click("[data-tour-next]")
+    ok(all(seen), f"단계마다 그 화면으로 옮겨 가고 밝힌 곳을 설명 상자가 가리지 않음 {seen}")
+    page.wait_for_selector(".tour-end", timeout=5000)
+    ok(page.is_visible(".tour-end [data-login=kakao]") and page.locator(".tour-end [data-tour-again]").count() == 1, "마지막: 로그인 · 다시 보기 · 직접 둘러보기")
+    page.screenshot(path=str(OUT / "guest_tour_end.png"))
+    page.click("[data-tour-again]")
+    page.wait_for_function("SL.Tour.index() === 0")
+    ok(page.evaluate("location.hash") == want[0], "다시 보기 → 처음부터")
+    page.keyboard.press("Escape")
     page.wait_for_timeout(200)
-    ok(page.locator(".demo-bar").count() == 1, "안내를 닫으면 미리 보기 막대")
-    ok("미리 보기" in page.inner_text(".demo-bar") and page.locator(".demo-bar a[href='#/guide']").count() == 1
-       and page.locator(".demo-bar a[href='#/login']").count() == 1, "미리 보기 막대: 사용법 · 로그인")
+    ok(page.locator(".tour").count() == 0 and not page.evaluate("SL.Tour.active()"), "Esc → 끝냄")
+    page.click(".demo-bar [data-tour]")
+    page.wait_for_function("SL.Tour.index() === 0")
+    page.go_back()
+    page.wait_for_timeout(500)
+    ok(page.locator(".tour").count() == 0, "둘러보는 중 뒤로 가기 → 조용히 끝냄")
+
+    go("#/home")
+    ok(page.locator("[data-welcome]").count() == 0 and page.locator(".demo-bar").count() == 1, "홈: 환영 카드 대신 미리 보기 막대")
+    ok("D-" not in page.inner_text(".hero"), "홈: D-day 없음 (공개 사이트)")
+    ok("미리 보기" in page.inner_text(".demo-bar") and page.locator(".demo-bar [data-tour]").count() == 1
+       and page.locator(".demo-bar a[href='#/login']").count() == 1, "미리 보기 막대: 1분 둘러보기 · 로그인")
+    page.screenshot(path=str(OUT / "guest_home.png"), full_page=True)
 
     go("#/guide")
     t = page.inner_text("#view")
     ok(page.locator(".guide-steps > li").count() == 6 and "예시 리포트 보기" in t and "자주 묻는 것" in t, "사용법: 6단계 · 예시 링크 · 자주 묻는 것")
     ok(page.locator(".cta-card [data-login=kakao]").count() == 1, "사용법 끝: 로그인으로 시작")
+    ok(page.locator(".guide-tour[data-tour]").count() == 1, "사용법 맨 위: 1분 둘러보기")
     page.screenshot(path=str(OUT / "guest_guide.png"), full_page=True)
     page.click("a[href='#/lesson/2026-11-20/report']")
     page.wait_for_selector("[data-p=report] .corr", timeout=8000)

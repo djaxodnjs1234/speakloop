@@ -8,7 +8,7 @@ window.SL = window.SL || {};
   'use strict';
 
   var CONFIG = SL.CONFIG = {
-    APP_VERSION: '2.2.3',
+    APP_VERSION: '2.3.0',
     PROGRAM_START: '',               // 목표일 (D-day). 계정 · 스튜디오 설정값으로 바뀐다 (비우면 D-day 숨김)
     PROGRAM_NAME: '',
     LESSON_DESC: '예시 수업',         // 로그인 전(공개 사이트)에 보이는 수업은 사용법을 보여 주는 예시
