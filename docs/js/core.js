@@ -8,7 +8,7 @@ window.SL = window.SL || {};
   'use strict';
 
   var CONFIG = SL.CONFIG = {
-    APP_VERSION: '2.3.1',
+    APP_VERSION: '2.3.2',
     PROGRAM_START: '',               // 목표일 (D-day). 계정 · 스튜디오 설정값으로 바뀐다 (비우면 D-day 숨김)
     PROGRAM_NAME: '',
     LESSON_DESC: '예시 수업',         // 로그인 전(공개 사이트)에 보이는 수업은 사용법을 보여 주는 예시
@@ -21,6 +21,7 @@ window.SL = window.SL || {};
     OPERATOR: 'SpeakLoop 운영자',                    // 운영자(개인정보 보호책임자) 이름 — 개인정보 처리방침 · 약관에 나옴
     CONTACT: 'maesil.app@gmail.com',                     // 문의 연락처 (이메일 등)
     KAKAO_CHANNEL: 'https://pf.kakao.com/_YqAxmX',      // 문의용 카카오톡 채널 (매실) — 처리방침 · 약관 · 사용법 · 기록 탭에 나옴
+    DEVELOPERS: ['엄태원', '김건우', '박준석'],          // 만든 사람 — 첫 화면 · 어떻게 만드나요 · 기록 탭 · index.html(정적 소개 · meta author)
     INTERVALS: [1, 3, 7, 14, 30],    // Leitner 상자 1~5 복습 간격(일)
     MASTERED_BOX: 4,
     STORAGE_KEY: 'speakloop.state.v1',

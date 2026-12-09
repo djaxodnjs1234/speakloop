@@ -268,6 +268,10 @@ recordings/ work/ models/ pipeline/profile/   (git 제외: 원본·중간 파일
 - **Azure 발음 평가**: 연습 녹음을 즉시 음소·운율 단위로 채점해요. 무료 엔진이 아쉬울 때 붙여요.
 - **Mac 로컬 채점 서버**: 같은 wav2vec2 모델로 연습 녹음도 음소 단위로 채점해요(Mac에서만).
 
+## 만든 사람
+
+엄태원 · 김건우 · 박준석
+
 ## 출처 · 라이선스
 
 - 원어민 단어 녹음: Wikimedia Commons(Wiktionary 녹음, Lingua Libre), CC BY-SA. 녹음자 정보는 각 파일 페이지에 있어요.

@@ -89,6 +89,7 @@
       '<a class="intro-skip" href="#/home">그냥 둘러볼게요 →</a>' +
       '<p class="intro-foot"><a href="#/guide">사용법</a> · <a href="#/privacy">개인정보 처리방침</a> · <a href="#/terms">이용약관</a>' +
         (SL.CONFIG.KAKAO_CHANNEL ? ' · <a href="' + esc(SL.CONFIG.KAKAO_CHANNEL) + '" target="_blank" rel="noopener">문의</a>' : '') + '</p>' +
+      (devs() ? '<p class="intro-foot intro-credit">만든 사람 · ' + devs() + '</p>' : '') +
     '</section>';
     SL.Account.providers();
   }
@@ -345,6 +346,7 @@
           (SL.mode === 'personal' ? '' : '<a class="more left" href="#/welcome">👋 처음 안내 다시 보기</a>') +
           '<a class="more left" href="#/about">🛠 어떻게 만드나요 (사용한 모델)</a>' +
           (SL.local ? '' : '<a class="more left" href="#/privacy">🔒 개인정보 처리방침</a><a class="more left" href="#/terms">📄 이용약관</a>') +
+          (devs() ? '<p class="muted sm credit">만든 사람 · ' + devs() + '</p>' : '') +
           '<p class="muted sm">SpeakLoop v' + SL.CONFIG.APP_VERSION + ' · 원어민 녹음: Wikimedia Commons(Wiktionary, Lingua Libre, CC BY-SA)' +
             (SL.CONFIG.CONTACT && !SL.local ? ' · 문의: ' + esc(SL.CONFIG.CONTACT) : '') +
             (SL.CONFIG.KAKAO_CHANNEL && !SL.local ? ' · <a href="' + esc(SL.CONFIG.KAKAO_CHANNEL) + '" target="_blank" rel="noopener">카카오톡 채널</a>' : '') + '</p>' +
@@ -431,6 +433,9 @@
     if (!acct) SL.Account.providers();
   }
 
+  // 만든 사람 (core.js DEVELOPERS) — 첫 화면 · 기록 탭 · 어떻게 만드나요
+  function devs() { return (SL.CONFIG.DEVELOPERS || []).map(esc).join(' · '); }
+
   function about() {
     tab('stats');
     var row = function (what, model, id, desc) {
@@ -471,6 +476,10 @@
         row('🔊 원어민 발음', 'AI가 아닌 사람 녹음', 'Wikimedia Commons',
           '위키낱말사전 · Lingua Libre에 올라온 원어민 <b>사람 녹음</b>이에요. AI 음성(TTS)은 쓰지 않아요.') +
       '</section>' +
+      (devs() ? '<section class="card mdl-card credit-card"><h3>🧑‍💻 만든 사람</h3>' +
+        '<p>SpeakLoop은 <b>' + devs() + '</b>이 함께 기획하고 개발했어요.</p>' +
+        '<p class="muted sm">소스 코드와 작업 기록: <a href="https://github.com/djaxodnjs1234/speakloop" target="_blank" rel="noopener">github.com/djaxodnjs1234/speakloop</a></p>' +
+      '</section>' : '') +
       '<p class="muted sm">자동 판정이라 틀릴 수 있어요. 한 번의 결과보다 여러 번 반복되는 패턴과 추이를 보세요.</p>' +
       (SL.local ? '' : '<a class="more left" href="#/install">💻 (고급) 내 Mac에 직접 설치해서 쓰기 →</a>');
   }

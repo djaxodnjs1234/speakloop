@@ -58,6 +58,7 @@ with sync_playwright() as p:
        "첫 화면: 켜진 로그인만 (카카오 O · Google 꺼짐 X)")
     ok(page.locator(".intro-skip[href='#/home']").count() == 1 and page.locator(".intro-foot a[href='#/privacy']").count() == 1
        and page.locator(".intro-foot a[href='#/terms']").count() == 1, "첫 화면: 그냥 둘러보기 · 처리방침 · 약관")
+    ok(all(n in page.inner_text(".intro-credit") for n in ("엄태원", "김건우", "박준석")), "첫 화면: 만든 사람")
     ok("필리핀" not in page.content(), "'필리핀' 문구 없음")
     page.screenshot(path=str(OUT / "guest_intro.png"))
 
@@ -155,6 +156,7 @@ with sync_playwright() as p:
     t = page.inner_text("#view")
     ok("Claude API" in t and all(m in t for m in ("claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5")) and "처리 컴퓨터" in t,
        "어떻게 만드나요: 고를 수 있는 리포트 모델 셋")
+    ok("만든 사람" in t and all(n in t for n in ("엄태원", "김건우", "박준석")), "어떻게 만드나요: 만든 사람")
 
     go("#/practice/today", "#view *")
     page.wait_for_timeout(800)

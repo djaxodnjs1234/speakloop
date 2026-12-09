@@ -35,7 +35,7 @@ UI 문구에 특정 나라 선생님 · 주인의 개인 정보를 넣지 않는
   - 로그인 전: 주소 없이 열면 첫 화면 `#/intro`(app.js `intro()`) → **1분 둘러보기** `docs/js/tour.js`(`SL.Tour`, `[data-tour]` · `#/tour`): 예시 수업의 실제 화면을 단계마다 옮겨 다니며 한 곳을 밝혀 설명(단계 `T.steps()` — 화면 구조를 바꾸면 여기 선택자도). 홈의 환영 카드는 로그인 전에는 안 나옴.
   - 화면: `docs/js/account.js`(`SL.Account` 로그인 · 켜진 로그인 방법 `providers()` · 세션 · 계정 데이터로 `SL.data` 바꿔 끼우기 · 진도 저장, `SL.AccountUI` 로그인 #/login · 동의 #/start · 올리기 #/add(리포트 모델 `MODELS`) · 내 계정 카드 · 수업 지우기 · 미리 보기 막대), `docs/js/legal.js`(#/privacy · #/terms), 사용법 `guide()`(app.js #/guide).
     - `SL.mode='account'`. 화면은 표를 읽기만 하고 쓰기는 모두 RPC. 수업 음성은 `SL.data.media(lid)`(약속)로 받는다 — `'media/'+lid`를 직접 적지 않는다.
-    - 설정: `docs/js/core.js`의 `SUPABASE_URL` · `SUPABASE_KEY`(공개 키) · `ACCOUNTS_OPEN`(로그인 열기) · `OPERATOR` · `CONTACT` · `KAKAO_CHANNEL`(문의용 카카오톡 채널). secret key 는 절대 화면에 넣지 않는다.
+    - 설정: `docs/js/core.js`의 `SUPABASE_URL` · `SUPABASE_KEY`(공개 키) · `ACCOUNTS_OPEN`(로그인 열기) · `OPERATOR` · `CONTACT` · `KAKAO_CHANNEL`(문의용 카카오톡 채널) · `DEVELOPERS`(만든 사람 — index.html 정적 소개 · meta author 에도 같이). secret key 는 절대 화면에 넣지 않는다.
   - 워커: `pipeline/service.py` — 스튜디오가 켜질 때 `.env`(git 제외)에 설정이 있으면 같이 돈다. 작업마다 `work/svc/<작업>`을 `SPEAKLOOP_HOME`으로. 목소리 프로필은 저장하지 않고 수업마다 나/상대를 묻는다. 대화 파일은 `textlesson.py`.
   - 리포트는 `report.py --engine api --model haiku|sonnet|opus`(Claude API, `API_MODELS`, 기본 sonnet, effort medium, JSON 스키마). 올리는 사람이 고르고 `jobs.model` → 워커가 넘긴다. 'api'는 스튜디오에서 고르는 엔진(`ENGINES`)이 아니다.
     - 서비스 리포트는 **사용자 본인의 Claude API 키**로 쓴다: 키는 Supabase Vault(`api_keys` 표엔 끝 4자리 · 국외 이전 동의 시각), 화면은 `save_api_key`·`delete_api_key`·`my_status.key`(끝 4자리)만. 워커는 `job_api_key`(처리 중인 작업만, service_role)로 꺼내 report.py 에 `ANTHROPIC_API_KEY` 환경 변수로 넘긴다. 운영자 키는 쓰지 않는다.

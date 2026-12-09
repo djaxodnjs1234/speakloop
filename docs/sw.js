@@ -4,7 +4,7 @@
    수업 음성(media/*.m4a)은 건드리지 않음 (iOS 사파리 Range 요청 재생 문제 방지)
    카카오 계정 데이터(Supabase)는 다른 출처라 건드리지 않음 — 저장해 두지 않는다
    ========================================================= */
-var VERSION = 'speakloop-v2.3.1-20261209';
+var VERSION = 'speakloop-v2.3.2-20261209';
 var AUDIO_CACHE = 'speakloop-audio-v1';
 var SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.json', 'data/patterns.js',
   'js/core.js', 'js/voice.js', 'js/recorder.js', 'js/practice.js', 'js/player.js', 'js/studio.js', 'js/backup.js', 'js/remote.js', 'js/legal.js', 'js/account.js', 'js/tour.js',
