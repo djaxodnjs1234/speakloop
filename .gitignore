@@ -18,3 +18,14 @@ mydata/
 
 # 메뉴 막대 앱 빌드 결과
 mac/build/
+
+# Android 앱(TWA) 빌드 결과 · 서명된 파일 (업로드 키는 저장소 밖 ~/.speakloop-android/)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/*.apk
+android/*.aab
+android/*.idsig
+*.jks
+*.keystore

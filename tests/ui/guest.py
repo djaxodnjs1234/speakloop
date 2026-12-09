@@ -146,6 +146,10 @@ with sync_playwright() as p:
     page.screenshot(path=str(OUT / "privacy.png"), full_page=True)
     go("#/terms")
     ok("이용 한도" in page.inner_text("#view"), "이용약관 내용")
+    go("#/delete-account")
+    t = page.inner_text("#view")
+    ok("회원 탈퇴" in t and "지워지는 것" in t and "로그인할 수 없을 때" in t and page.locator("#view a[href='#/login']").count() >= 1,
+       "계정 삭제 방법 (Play 스토어 계정 삭제 URL)")
 
     go("#/about")
     t = page.inner_text("#view")

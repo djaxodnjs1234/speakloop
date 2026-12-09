@@ -2,7 +2,7 @@
    SpeakLoop — app.js : 화면 전환(해시 라우터)과 화면들
    #/home · #/welcome(처음 안내) · #/about(사용한 모델) · #/install(내 Mac에 설치하기)
    #/add(수업 추가: 카카오 계정 · 내 PC) · #/setup(시작하기·스튜디오 설정, 내 PC) · #/lessons · #/lesson/<id>[/<줄>|/report|/pron] · #/practice · #/sounds · #/sound/<패턴> · #/stats
-   #/start(처음 동의, 계정) · #/login(로그인: 카카오 · Google) · #/guide(사용법) · #/privacy · #/terms
+   #/start(처음 동의, 계정) · #/login(로그인: 카카오 · Google) · #/guide(사용법) · #/privacy · #/terms · #/delete-account(계정 삭제 방법)
    로그인 전(공개 사이트): 주소 없이 열면 첫 화면 #/intro → '1분 둘러보기'(js/tour.js, #/tour) · 로그인 · 그냥 둘러보기(#/home)
    ========================================================= */
 (function (SL) {
@@ -532,7 +532,7 @@
     document.body.classList.toggle('on-intro', parts[0] === 'intro' && guest());
     window.scrollTo(0, 0);
     // 카카오 계정: 동의 전에는 동의 화면만 (약관 · 처리방침은 읽을 수 있게)
-    if (SL.Account.needAgree() && ['start', 'privacy', 'terms'].indexOf(parts[0]) < 0) { tab(''); return SL.AccountUI.startScreen(view); }
+    if (SL.Account.needAgree() && ['start', 'privacy', 'terms', 'delete-account'].indexOf(parts[0]) < 0) { tab(''); return SL.AccountUI.startScreen(view); }
     switch (parts[0]) {
       case 'lessons': return lessons();
       case 'lesson':
@@ -551,6 +551,7 @@
       case 'login': tab(''); if (SL.mode === 'account' || SL.local) { location.replace('#/home'); return; } return SL.AccountUI.loginScreen(view);
       case 'guide': tab('home'); return guide();
       case 'privacy': case 'terms': tab('stats'); return SL.Legal.page(view, parts[0]);
+      case 'delete-account': tab('stats'); return SL.Legal.deletePage(view);
       case 'practice': return practice(parts.slice(1).join('/'));
       case 'sounds': return sounds();
       case 'sound': return sound(parts[1]);

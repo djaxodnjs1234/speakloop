@@ -45,6 +45,7 @@ UI 문구에 특정 나라 선생님 · 주인의 개인 정보를 넣지 않는
   - 약관을 바꾸면 `legal.js`의 `EFFECTIVE`와 `service_config.terms_version`을 같이 올린다(다시 동의 받음).
   - 새 수업 받기 스위치: `service.py open` / `close` (`service_config.open`).
   - 시험: `tests/README.md` (sql · worker · ui · live). 돈이 드는 호출을 하지 않는다. DB 구조를 바꾸면 `tests/sql`을 돌린다.
+- **Android 앱 (Play 스토어)** — `android/`: 웹앱을 감싼 TWA(Bubblewrap, 패키지 `app.maesil.speakloop`). 웹을 고치면 앱도 바뀌어서 다시 빌드할 일은 이름 · 아이콘 · 색 · 버전뿐. 빌드 · 등록 · 데이터 보안 답변은 `notes/play-store.md`. 업로드 키는 저장소 밖 `~/.speakloop-android/upload.jks`, 비밀번호는 `.env` 의 `ANDROID_KEYSTORE_PASSWORD` — 키 · 비밀번호 · `*.aab`/`*.apk` 를 커밋하지 않는다. 사이트 연결 `assetlinks.json` 은 블로그 저장소 맨 위 `/.well-known/`. Play 스토어 '계정 삭제 URL'은 `#/delete-account`(legal.js `deletePage`).
 - **리포트 AI** (`pipeline/report.py`): 고른 엔진(`claude -p` / `codex exec`)에 `report_prompt.md` 규칙 + `dump.render()`를 stdin으로 주고 JSON을 받아 `validate.check()` → 틀리면 2번 다시 묻는다. 빈 임시 폴더에서 실행.
   - 엔진을 더하거나 바꾸면 `settings.ENGINE_IDS`, 사이트의 `about()`·`install()`(#/about, #/install), 시작하기 화면 문구, README 표를 함께 고친다.
 - 발음 패턴 id는 두 곳에 있고 서로 같아야 한다.

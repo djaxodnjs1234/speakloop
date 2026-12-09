@@ -63,7 +63,7 @@
         '<li>수업을 지우면 그 수업의 글 · 리포트 · 음성을 지워요.</li>' +
         '<li>전자 파일은 복구할 수 없는 방법으로 지워요.</li>' +
       '</ul>' +
-      '<h3>7. 이용자의 권리</h3><p>언제든 기록 탭에서 내 정보를 보고 고치고(내 계정), 내려받고(내 데이터 내려받기), 수업을 지우고, 탈퇴할 수 있어요. 그 밖의 요청은 아래 연락처로 보내 주세요. 지체 없이 처리할게요.</p>' +
+      '<h3>7. 이용자의 권리</h3><p>언제든 기록 탭에서 내 정보를 보고 고치고(내 계정), 내려받고(내 데이터 내려받기), 수업을 지우고, 탈퇴할 수 있어요(<a href="#/delete-account">계정 삭제 방법</a>). 그 밖의 요청은 아래 연락처로 보내 주세요. 지체 없이 처리할게요.</p>' +
       '<h3>8. 안전하게 지키는 방법</h3><ul>' +
         '<li>모든 통신은 암호화(HTTPS)해요.</li><li>데이터베이스 행 단위 접근 제어로 본인 데이터만 읽을 수 있어요.</li>' +
         '<li>파일 저장소는 비공개이고, 음성은 몇 시간 뒤 만료되는 주소로만 재생해요.</li><li>운영자만 관리 키를 갖고, 관리 키는 처리 컴퓨터 밖으로 내보내지 않아요.</li>' +
@@ -100,6 +100,28 @@
   }
 
   L.html = function (kind) { return kind === 'terms' ? terms() : privacy(); };
+
+  // #/delete-account : 계정 삭제 방법 (Play 스토어 '계정 삭제 URL' — 로그인하지 않고도 읽을 수 있게)
+  L.deletePage = function (view) {
+    var on = SL.mode === 'account';
+    view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/stats">←</a><h1>SpeakLoop 계정 삭제</h1></header>' +
+      '<section class="card legal">' +
+        '<h3>앱 · 웹에서 직접 지우기</h3><ol>' +
+          '<li>SpeakLoop 앱(또는 웹)에서 카카오 · Google로 로그인해요.</li>' +
+          '<li>아래 메뉴 <b>기록</b> 탭 → <b>내 계정</b> 카드 → <b>회원 탈퇴</b>를 눌러요.</li>' +
+          '<li>확인 창에서 <b>탈퇴</b>라고 입력하면 바로 지워져요.</li>' +
+        '</ol>' +
+        '<h3>로그인할 수 없을 때</h3><p>아래 연락처로 로그인했던 방법(카카오 · Google)과 닉네임 · 이메일을 알려 주세요. 본인인지 확인한 뒤 7일 안에 지우고 알려 드려요.</p>' +
+        '<h3>지워지는 것</h3><ul>' +
+          '<li>계정(로그인 정보) · 약관 동의 기록</li>' +
+          '<li>올린 수업과 받아 적은 글 · 교정 리포트 · 발음 분석 · 재생용 음성</li>' +
+          '<li>연습 진도 · 설정, 넣어 둔 Claude API 키</li>' +
+        '</ul><p>계정 · 수업 · 진도 · 키는 탈퇴하는 즉시 지우고, 저장소의 음성 파일은 하루 안에 지워요. 따로 남겨 두는 정보는 없어요.</p>' +
+        '<h3>연락처</h3>' + table([['운영', who()], ['연락처', contact()]]) +
+      '</section>' +
+      '<p class="center">' + (on ? '<a class="btn primary" href="#/stats">내 계정으로 가기</a>' : '<a class="btn primary" href="#/login">로그인하고 지우기</a>') + '</p>' +
+      '<p class="muted sm center"><a href="#/privacy">개인정보 처리방침 보기 →</a></p>';
+  };
   L.page = function (view, kind) {
     view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/stats">←</a><h1>' + (kind === 'terms' ? '이용약관' : '개인정보 처리방침') + '</h1></header>' +
       '<section class="card legal">' + L.html(kind).replace(/^<h2>[^<]*<\/h2>/, '') + '</section>' +
