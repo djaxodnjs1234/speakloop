@@ -154,16 +154,40 @@
         }
       },
       auth: {
-        getSession: function () {
-          var on = localStorage.getItem('speakloop.auth');
-          if (/[?&]code=/.test(location.search)) { localStorage.setItem('speakloop.auth', '1'); on = '1'; history.replaceState(null, '', location.pathname + location.hash); }
-          return Promise.resolve({ data: { session: on ? { user: { id: UID, user_metadata: { name: '테스터' }, app_metadata: { provider: 'kakao' } }, access_token: 'tok' } : null }, error: null });
+        getSession: getSession,
+        refreshSession: getSession,
+        // 계정 연결 (설정 → 로그인 방법): 붙은 방법은 localStorage 'fake.providers'
+        getUserIdentities: function () {
+          return Promise.resolve({ data: { identities: provs().map(function (p, i) {
+            return { identity_id: 'iid-' + p, id: p + '-sub', provider: p, identity_data: { email: 'tester@' + (p === 'google' ? 'gmail.com' : 'kakao.test') },
+              last_sign_in_at: '2026-12-1' + i + 'T00:00:00Z' };
+          }) }, error: null });
+        },
+        linkIdentity: function (o) {
+          window.__link = o;
+          if (localStorage.getItem('fake.linkOff')) return Promise.resolve({ data: null, error: { code: 'manual_linking_disabled', message: 'Manual linking is disabled' } });
+          return Promise.resolve({ data: { provider: o.provider, url: 'https://fake.oauth.test/' + o.provider }, error: null });   // 진짜는 여기서 그 화면으로 이동
+        },
+        unlinkIdentity: function (idt) {
+          var ps = provs();
+          if (ps.length < 2) return Promise.resolve({ data: null, error: { code: 'single_identity_not_deletable', message: 'User must have at least 1 identity after unlinking' } });
+          localStorage.setItem('fake.providers', JSON.stringify(ps.filter(function (p) { return p !== idt.provider; })));
+          window.__unlinked = idt.identity_id;
+          return Promise.resolve({ data: {}, error: null });
         },
         onAuthStateChange: function () { return { data: { subscription: { unsubscribe: function () {} } } }; },
         signInWithOAuth: function (o) { window.__oauth = o; return Promise.resolve({ data: {}, error: null }); },
         signOut: function () { localStorage.removeItem('speakloop.auth'); return Promise.resolve({ error: null }); }
       }
     };
+  }
+  function provs() { return JSON.parse(localStorage.getItem('fake.providers') || '["kakao"]'); }
+  function getSession() {
+    var on = localStorage.getItem('speakloop.auth');
+    if (/[?&]code=/.test(location.search)) { localStorage.setItem('speakloop.auth', '1'); on = '1'; history.replaceState(null, '', location.pathname + location.hash); }
+    // 예전 supabase-js 처럼 ?error= 를 보면 세션을 지운다 (가장 나쁜 경우: 계정 연결 실패 · 취소 뒤에도 로그인이 남는지 시험)
+    if (/[?&]error=/.test(location.search)) { localStorage.removeItem('speakloop.auth'); on = null; }
+    return Promise.resolve({ data: { session: on ? { user: { id: UID, user_metadata: { name: '테스터' }, app_metadata: { provider: provs()[0], providers: provs() } }, access_token: 'tok' } : null }, error: null });
   }
   window.supabase = { createClient: function (url, key, opts) { window.__clientOpts = { url: url, key: key, opts: opts }; return client(); } };
 })();

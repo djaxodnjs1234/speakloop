@@ -13,7 +13,7 @@ UI 문구에 특정 나라 선생님 · 주인의 개인 정보를 넣지 않는
 - `docs/`: GitHub Pages로 나가는 정적 웹앱. 빌드·프레임워크가 없고 전역 `window.SL`을 쓴다.
   - 스크립트 순서: patterns.js → core → voice → recorder → practice → player → studio → backup → remote → legal → account → tour → app
   - 첫 화면은 `SL.Account.ready`(내 PC 확인 → 카카오 세션 확인) 뒤에 그린다.
-  - 기록 탭 내보내기/가져오기(`js/backup.js`): zip 하나에 진도 + 내 녹음(IndexedDB). 개인 모드 스튜디오에서만 수업(`lessons/<id>/*.json`, `media/<id>.m4a`)과 설정까지 담고, 가져올 때 수업은 `/api/restore` → `pipeline/backup.py`가 풀어 `index.rebuild()`. 예전 진도 `.json`도 가져올 수 있다.
+  - 설정 탭(`#/settings`) 내보내기/가져오기(`js/backup.js`): zip 하나에 진도 + 내 녹음(IndexedDB). 개인 모드 스튜디오에서만 수업(`lessons/<id>/*.json`, `media/<id>.m4a`)과 설정까지 담고, 가져올 때 수업은 `/api/restore` → `pipeline/backup.py`가 풀어 `index.rebuild()`. 예전 진도 `.json`도 가져올 수 있다.
 - **내 PC 모드(스튜디오)**: `pipeline/studio.py`가 127.0.0.1:8765에서 `docs/`와 `/api/*`를 함께 연다.
   - 프런트는 호스트가 localhost/127.0.0.1일 때만 `api/ping`으로 확인해 `SL.local=true`로 켠다(`SL.localReady`).
   - 켜지면 `#/add` 업로드(끌어다 놓기 → process.py → 화자 확인 → `claude -p`로 analyze-lesson → validate → commit/push)와 연습 녹음 발음 채점(`pipeline/scoring.py`, `/api/score`)이 열린다.
@@ -33,7 +33,7 @@ UI 문구에 특정 나라 선생님 · 주인의 개인 정보를 넣지 않는
 - **서비스 (로그인 계정: 카카오 · Google)** — 정한 것 · 출시 순서 · 운영은 `notes/launch.md`.
   - Supabase(서울, ref `szprsepdkieqcwhjopxe`): `supabase/migrations/*.sql`(표 · RLS · RPC · 저장소 규칙), `supabase/config.jsonc`(로그인 설정, 꼭 필요한 것만 — 올리기 전에 `set -a; source .env; set +a; supabase config diff`). 로그인 열쇠는 `.env` 에서 `env()` 로 읽는다.
   - 로그인 전: 주소 없이 열면 첫 화면 `#/intro`(app.js `intro()`) → **1분 둘러보기** `docs/js/tour.js`(`SL.Tour`, `[data-tour]` · `#/tour`): 예시 수업의 실제 화면을 단계마다 옮겨 다니며 한 곳을 밝혀 설명(단계 `T.steps()` — 화면 구조를 바꾸면 여기 선택자도). 홈의 환영 카드는 로그인 전에는 안 나옴.
-  - 화면: `docs/js/account.js`(`SL.Account` 로그인 · 켜진 로그인 방법 `providers()` · 세션 · 계정 데이터로 `SL.data` 바꿔 끼우기 · 진도 저장, `SL.AccountUI` 로그인 #/login · 동의 #/start · 올리기 #/add(리포트 모델 `MODELS`) · 내 계정 카드 · 수업 지우기 · 미리 보기 막대), `docs/js/legal.js`(#/privacy · #/terms), 사용법 `guide()`(app.js #/guide).
+  - 화면: `docs/js/account.js`(`SL.Account` 로그인 · 켜진 로그인 방법 `providers()` · 세션 · 계정 데이터로 `SL.data` 바꿔 끼우기 · 진도 저장, `SL.AccountUI` 로그인 #/login · 동의 #/start · 올리기 #/add(리포트 모델 `MODELS`) · 내 계정 카드(설정 #/settings: 동기화 상태 · 지금 동기화 · 로그인 방법(카카오 · Google 연결/끊기 `A.link`·`A.unlink`, Supabase 수동 연결 `enable_manual_linking`) · 목표 · 키 · 계정 관리) · 수업 지우기 · 미리 보기 막대), `docs/js/legal.js`(#/privacy · #/terms), 사용법 `guide()`(app.js #/guide).
     - `SL.mode='account'`. 화면은 표를 읽기만 하고 쓰기는 모두 RPC. 수업 음성은 `SL.data.media(lid)`(약속)로 받는다 — `'media/'+lid`를 직접 적지 않는다.
     - 설정: `docs/js/core.js`의 `SUPABASE_URL` · `SUPABASE_KEY`(공개 키) · `ACCOUNTS_OPEN`(로그인 열기) · `OPERATOR` · `CONTACT` · `KAKAO_CHANNEL`(문의용 카카오톡 채널) · `DEVELOPERS`(만든 사람 — index.html 정적 소개 · meta author 에도 같이). secret key 는 절대 화면에 넣지 않는다.
   - 워커: `pipeline/service.py` — 스튜디오가 켜질 때 `.env`(git 제외)에 설정이 있으면 같이 돈다. 작업마다 `work/svc/<작업>`을 `SPEAKLOOP_HOME`으로. 목소리 프로필은 저장하지 않고 수업마다 나/상대를 묻는다. 대화 파일은 `textlesson.py`.
@@ -41,6 +41,7 @@ UI 문구에 특정 나라 선생님 · 주인의 개인 정보를 넣지 않는
     - 서비스 리포트는 **사용자 본인의 Claude API 키**로 쓴다: 키는 Supabase Vault(`api_keys` 표엔 끝 4자리 · 국외 이전 동의 시각), 화면은 `save_api_key`·`delete_api_key`·`my_status.key`(끝 4자리)만. 워커는 `job_api_key`(처리 중인 작업만, service_role)로 꺼내 report.py 에 `ANTHROPIC_API_KEY` 환경 변수로 넘긴다. 운영자 키는 쓰지 않는다.
     - 키가 없거나 틀리면 리포트 없이 저장(`jobs.report`, `result.report_error`), 나중에 리포트 탭 '리포트 쓰기'(`request_report`, kind `report`, 올리기 횟수에 안 셈).
     - 서비스 리포트에 운영자의 구독(`claude -p`)을 쓰지 않는다 (Anthropic 약관: 다른 사용자를 위한 요청은 API 키로). 주인 수업은 구독 그대로.
+      - 예외는 주인 본인 로그인 계정뿐: `.env` 의 `SPEAKLOOP_OWNER_ACCOUNTS`(사용자 id) 작업은 이 Mac 이 주인 모드일 때 키 · `jobs.report` 와 상관없이 스튜디오 설정의 리포트 AI(구독, Opus 5.5)로 쓴다(`service.owner_account`). 다른 계정에는 어떤 방법으로도 구독을 쓰지 않는다.
     - 모델을 바꾸면 `API_MODELS` · account.js `MODELS` · `jobs.model` check · about() · README · launch.md 비용을 같이.
   - 약관을 바꾸면 `legal.js`의 `EFFECTIVE`와 `service_config.terms_version`을 같이 올린다(다시 동의 받음).
   - 새 수업 받기 스위치: `service.py open` / `close` (`service_config.open`).

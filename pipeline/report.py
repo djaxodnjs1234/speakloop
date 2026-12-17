@@ -13,7 +13,8 @@ AI 는 빈 임시 폴더에서 실행해 저장소 파일을 읽지 않는다.
 엔진을 더하거나 바꾸면: settings.ENGINE_IDS, 사이트의 '사용한 모델'(#/about)·'내 Mac에 설치하기'(#/install)·
 시작하기 화면, README 표를 함께 고친다.
 'api' 엔진(API)은 스튜디오에서 고르는 엔진이 아니라 서비스 워커(service.py) 전용이다. 구독 계정(claude -p)은 개인용이라
-다른 사람의 수업을 처리하는 서비스에는 쓰지 않는다. 모델을 바꾸면 API 와 사이트의 '사용한 모델'을 함께 고친다.
+다른 사람의 수업을 처리하는 서비스에는 쓰지 않는다 (주인 본인 계정만 예외 — service.owner_account).
+모델을 바꾸면 API 와 사이트의 '사용한 모델'을 함께 고친다.
 """
 from __future__ import annotations
 
@@ -86,8 +87,10 @@ class ReportError(Exception):
 
 
 def env() -> dict:
+    # PATH 를 먼저 보고, 메뉴 막대 앱처럼 PATH 가 짧을 때를 위해 흔한 설치 위치를 뒤에 붙인다
+    # (앞에 두면 PATH 로 고른 프로그램 — 시험의 가짜 claude 등 — 보다 설치 위치가 먼저 잡힌다)
     e = os.environ.copy()
-    e["PATH"] = os.pathsep.join([str(Path(p).expanduser()) for p in EXTRA_PATHS] + [e.get("PATH", "")])
+    e["PATH"] = os.pathsep.join([e.get("PATH", "")] + [str(Path(p).expanduser()) for p in EXTRA_PATHS])
     e.setdefault("NO_COLOR", "1")
     return e
 

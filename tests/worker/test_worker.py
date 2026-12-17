@@ -108,11 +108,12 @@ USER_KEY = "sk-ant-api03-user-key-for-test-0001"
 sb.keys[uid] = USER_KEY
 
 
-def add_job(kind, src: Path, lid, model=None, report=True):
+def add_job(kind, src: Path, lid, model=None, report=True, user=None):
+    user = user or uid
     jid = str(uuid.uuid4())
-    path = f"{uid}/{jid}/source{src.suffix}"
+    path = f"{user}/{jid}/source{src.suffix}"
     sb.files[("uploads", path)] = src.read_bytes()
-    j = {"id": jid, "user_id": uid, "lesson_id": lid, "date": lid[:10], "kind": kind, "file_name": src.name,
+    j = {"id": jid, "user_id": user, "lesson_id": lid, "date": lid[:10], "kind": kind, "file_name": src.name,
          "file_path": path, "file_size": src.stat().st_size, "status": "queued", "step": None, "steps_done": [],
          "speaker": None, "speaker_answer": None, "error": None, "log": [], "result": None, "attempts": 0,
          "report": report, "updated_at": service.now()}
@@ -239,6 +240,58 @@ sb.t["jobs"].append(jr2)
 once()
 ok(job(jr2["id"])["status"] == "error" and "키가 없어요" in job(jr2["id"])["error"], "리포트만 쓰기인데 키가 없음 → 안내")
 sb.keys[uid] = USER_KEY
+
+# ---------------- 1b. 주인 본인 계정: 키 없이 주인 구독(claude -p)으로 리포트 ----------------
+# 가짜 claude 프로그램: 받은 인자 · API 키 환경 변수가 있었는지 적고, ME 줄 번호로 형식에 맞는 리포트를 --output-format json 처럼 돌려준다
+fakebin = HERE / "fakebin"
+fakebin.mkdir(exist_ok=True)
+(fakebin / "claude").write_text("""#!/usr/bin/env python3
+import json, os, re, sys
+prompt = sys.stdin.read()
+with open(%r, "a") as f:
+    f.write(json.dumps({"args": sys.argv[1:], "api_key": "ANTHROPIC_API_KEY" in os.environ, "prompt": prompt}, ensure_ascii=False) + "\\n")
+me = [int(m.group(1)) for m in re.finditer(r"^\\s*(\\d+) ME ", prompt, re.M)]
+lid = re.search(r'"id" 는 "([^"]+)"', prompt).group(1)
+an = {"id": lid, "title": "주인 구독 리포트", "summary": "시험 요약입니다.", "topics": ["시험"],
+      "corrections": [{"type": "grammar", "by": "claude", "l": me[0], "ref_l": None, "said": "a", "better": "b", "why": "c"}],
+      "pronunciation": [], "expressions": [{"en": "x", "ko": "엑스", "l": None}],
+      "strengths": ["s"], "next_focus": ["n"], "ask_teacher": ["q"]}
+print(json.dumps({"result": json.dumps(an, ensure_ascii=False), "is_error": False, "total_cost_usd": 0.7, "duration_ms": 1000,
+                  "usage": {"input_tokens": 100, "output_tokens": 900}}, ensure_ascii=False))
+""" % str(HERE / "claude.log"), encoding="utf-8")
+(fakebin / "claude").chmod(0o755)
+os.environ["PATH"] = str(fakebin) + os.pathsep + os.environ["PATH"]
+import report  # noqa: E402
+import shutil  # noqa: E402
+# 진짜 claude(주인 로그인)가 잡히면 여기서 멈춘다 — 진짜 구독을 부르거나 로그인 정보가 가짜 서버 기록에 남지 않게
+assert shutil.which("claude", path=report.env()["PATH"]) == str(fakebin / "claude"), "가짜 claude 가 먼저 잡히지 않아요"
+own = str(uuid.uuid4())
+sb.t["profiles"].append({"id": own, "settings": {"level": "중급"}, "deck": []})
+os.environ["SPEAKLOOP_OWNER_ACCOUNTS"] = "someone-else, " + own
+owner_was, service.OWNER = service.OWNER, True
+n_api = len((HERE / "anthropic.log").read_text().splitlines())
+jo = add_job("text", txt, "2026-12-08-o1o", report=False, user=own)   # 키 없음 · 올릴 때 '리포트 없이'
+once()
+ok(job(jo["id"])["status"] == "need_speaker", "주인 계정: 나/상대 확인 대기")
+job(jo["id"]).update(status="queued", speaker_answer="Me")
+once()
+jo = job(jo["id"])
+lo = next((l for l in sb.t["lessons"] if l["id"] == "2026-12-08-o1o"), None)
+calls = [json.loads(l) for l in (HERE / "claude.log").read_text().splitlines()] if (HERE / "claude.log").exists() else []
+ok(jo["status"] == "done" and lo and lo["analysis"] and lo["analysis"]["title"] == "주인 구독 리포트",
+   f"주인 계정: 키 없이도 리포트까지 ({jo['status']} {jo['error']} {jo['log'][-3:]})")
+ok(len(calls) == 1 and "claude-opus-5-5" in calls[0]["args"] and not calls[0]["api_key"], "주인 구독(claude -p, Opus 5.5)으로 · API 키 환경 변수 없이")
+ok(len((HERE / "anthropic.log").read_text().splitlines()) == n_api, "주인 계정: Claude API 는 부르지 않음")
+ok(calls and "중급" in calls[0]["prompt"], "주인 계정: 계정에 적은 수준을 리포트 소개에")
+ok(lo and lo["analysis"].get("model") == "Claude Opus 5.5" and jo["result"]["model"] == "opus" and jo["result"]["report"], "리포트 · 작업 카드에 Opus 5.5")
+service.OWNER = False   # 이 Mac 이 주인 모드가 아니면 (다른 사람 설치판) 같은 id 라도 구독을 쓰지 않는다
+jn = add_job("text", txt, "2026-12-08-o2o", report=False, user=own)
+once(); job(jn["id"]).update(status="queued", speaker_answer="Me"); once()
+ln = next((l for l in sb.t["lessons"] if l["id"] == "2026-12-08-o2o"), None)
+ok(job(jn["id"])["status"] == "done" and ln and not ln["analysis"] and len((HERE / "claude.log").read_text().splitlines()) == 1,
+   "주인 모드가 아닌 Mac: 키 없으면 리포트 없이 (구독 안 씀)")
+service.OWNER = owner_was
+os.environ.pop("SPEAKLOOP_OWNER_ACCOUNTS")
 
 # ---------------- 2. 잘못된 대화 파일 ----------------
 bad = HERE / "bad.txt"

@@ -137,9 +137,18 @@ with sync_playwright() as p:
 
     go("#/stats")
     t = page.inner_text("#view")
-    ok("개인정보 처리방침" in t and "이용약관" in t, "기록: 약관 링크")
-    ok("내 Mac과 연결하기" not in t and "내 Mac에 설치" not in t, "기록: Mac 연결 · 설치 링크 숨김")
-    ok("내 계정" in t and page.locator(".acct [data-login=kakao]").count() == 1, "기록: 계정 카드 → 로그인 버튼")
+    ok("내 계정" not in t and "내보내기" not in t and "개인정보 처리방침" not in t, "기록: 통계만 (설정은 따로)")
+    ok(page.locator(".tab.is-active[data-tab=stats]").count() == 1, "기록 탭 켜짐")
+    page.click(".tab[data-tab=settings]")
+    page.wait_for_selector("[data-export]", timeout=8000)
+    t = page.inner_text("#view")
+    ok("#/settings" in page.url and page.locator(".tab.is-active[data-tab=settings]").count() == 1
+       and page.locator(".tab.is-active").count() == 1, "설정: 아래 메뉴의 따로 된 탭")
+    ok("연습한 날" not in t and page.locator(".page-h .icon-btn").count() == 0, "설정: 기록 숫자 없음 · 뒤로 버튼 없는 첫 화면")
+    ok("개인정보 처리방침" in t and "이용약관" in t, "설정: 약관 링크")
+    ok("내 Mac과 연결하기" not in t and "내 Mac에 설치" not in t, "설정: Mac 연결 · 설치 링크 숨김")
+    ok("내 계정" in t and page.locator(".acct [data-login=kakao]").count() == 1, "설정: 계정 카드 → 로그인 버튼")
+    ok(page.locator("[data-set=dailyNew]").count() == 1 and page.locator("[data-mic]").count() == 1, "설정: 연습 설정 · 마이크 확인")
 
     go("#/privacy")
     t = page.inner_text("#view")

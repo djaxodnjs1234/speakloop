@@ -153,11 +153,11 @@ with sync_playwright() as p:
     ok(page.locator("input[name=report-model]").count() == 0 and "리포트 없이" in page.inner_text("[data-report-opt]"),
        "키가 없으면: 리포트 AI 고르기 대신 '리포트 없이' 안내")
     page.screenshot(path=str(OUT / "acct_add_nokey.png"), full_page=True)
-    # 안내의 링크 → 기록 탭의 키 칸
+    # 안내의 링크 → 설정의 키 칸
     page.click("[data-goto-key]")
     page.wait_for_selector("[data-keybox] [data-key-in]")
     page.wait_for_timeout(400)
-    ok(ev("document.activeElement && document.activeElement.hasAttribute('data-key-in')"), "링크 → 기록 탭 키 칸에 커서")
+    ok(ev("document.activeElement && document.activeElement.hasAttribute('data-key-in')"), "링크 → 설정 키 칸에 커서")
     page.fill("[data-key-in]", "hello")
     page.check("[data-key-agree]")
     page.click("[data-key-save]")
@@ -299,11 +299,68 @@ with sync_playwright() as p:
     page.wait_for_timeout(600)
     ok(db()["jobs"][0]["speaker_answer"] == "swap", "‘반대예요’ → swap")
 
-    # ---------- 8. 기록 탭: 내 계정 설정
+    # ---------- 8. 설정 탭: 내 계정
     page.goto(BASE + "#/stats")
-    page.wait_for_selector("section.card.acct [data-save-me]")
-    ok("테스터" in page.inner_text("section.card.acct") and "3/4" in page.inner_text("section.card.acct"), "내 계정 카드 (닉네임 · 이번 달 사용 — 리포트만 쓰기는 안 셈)")
-    ok(page.inner_text("section.card.acct .prov-badge") == "카카오", "내 계정 카드: 로그인 방법 표시")
+    page.wait_for_selector(".tiles")
+    ok(page.locator("[data-save-me], [data-keybox], [data-logout], [data-export]").count() == 0, "기록 탭: 통계만 (계정 · 설정은 설정 탭에)")
+    page.click(".tab[data-tab=settings]")
+    page.wait_for_selector("section.acct-me")
+    page.wait_for_selector("[data-id-row=kakao] small:has-text('tester@kakao.test')")
+    me = page.inner_text("section.acct-me")
+    ok("테스터" in me and "3/4" in me and "카카오 계정으로 로그인" in me, "내 계정 카드 (닉네임 · 로그인한 방법 · 이번 달 사용 — 리포트만 쓰기는 안 셈)")
+    ok("동기화됨" in page.inner_text("[data-sync-line]") and page.locator("[data-sync-now]").count() == 1, "동기화 상태 · 지금 동기화 버튼")
+    ok("연결됨" in page.inner_text("[data-id-row=kakao]") and page.locator("[data-id-row=google] [data-link=google]").count() == 1
+       and page.locator("[data-unlink]").count() == 0 and "새 계정이 따로" in me, "로그인 방법 하나: 카카오 연결됨 · Google 연결하기 · 새 계정 안내")
+    ok(page.locator("[data-keybox]").count() == 1 and page.locator("[data-logout]").count() == 1 and page.locator("[data-set=dailyNew]").count() == 1,
+       "설정: 키 · 계정 관리 · 연습 설정이 한 화면에")
+    page.click("[data-sync-now]")
+    page.wait_for_function("document.querySelector('#toast').innerText.includes('동기화했어요')", timeout=5000)
+    ok("방금" in page.inner_text("[data-sync-line]"), "지금 동기화 → 동기화됨 · 방금")
+    # Google 연결하기 → supabase linkIdentity (돌아올 곳: 설정)
+    page.click("[data-link=google]")
+    page.wait_for_function("window.__link", timeout=10000)
+    o = ev("window.__link")
+    ok(o["provider"] == "google" and o["options"]["redirectTo"] == BASE and o["options"].get("queryParams", {}).get("prompt") == "select_account",
+       "Google 연결하기 → linkIdentity (계정 고르기)")
+    ok(ev("sessionStorage.getItem('speakloop.linking')") == "google" and ev("sessionStorage.getItem('speakloop.after')") == "#/settings",
+       "연결하고 돌아올 화면 기억")
+    # 연결하고 돌아옴 (?code=) → 설정 · 알림 · 둘 다 연결됨
+    ev("localStorage.setItem('fake.providers', '[\"kakao\",\"google\"]')")
+    page.goto(BASE + "?code=link1")
+    page.wait_for_selector("[data-id-row=google] small:has-text('tester@gmail.com')")
+    me = page.inner_text("section.acct-me")
+    page.wait_for_function("document.querySelector('#toast').innerText.includes('연결했어요')", timeout=5000)
+    ok(page.url.endswith("#/settings"), "연결 성공 → 설정으로 · 알림")
+    ok(page.locator("[data-unlink]").count() == 2 and "새 계정이 따로" not in me, "카카오 · Google 둘 다 연결됨 · 연결 끊기")
+    # 이미 다른 계정에서 쓰는 Google → 실패하고 돌아와도 로그인 유지 · 까닭 안내
+    ev("sessionStorage.setItem('speakloop.linking','google'); sessionStorage.setItem('speakloop.after','#/settings')")
+    ev("localStorage.setItem('fake.providers', '[\"kakao\"]')")
+    page.goto(BASE + "?error=server_error&error_code=identity_already_exists&error_description=Identity+is+already+linked+to+another+user"
+              "#error=server_error&error_code=identity_already_exists")
+    page.wait_for_selector("[data-link-note]")
+    ok(ev("SL.mode") == "account" and ev("localStorage.getItem('speakloop.auth')") == "1", "연결 실패해도 로그인 그대로 (supabase-js 가 보기 전에 실패 주소 정리)")
+    ok("error" not in page.url and page.url.endswith("#/settings"), "실패 주소(?error= · #error=) 정리 → 설정")
+    page.wait_for_function("document.querySelector('#toast').innerText.includes('다른 SpeakLoop 계정')", timeout=5000)
+    ok("다른 SpeakLoop 계정" in page.inner_text("[data-link-note]"), "이미 다른 계정 → 탈퇴 뒤 연결 안내")
+    # 취소하고 돌아옴
+    ev("sessionStorage.setItem('speakloop.linking','kakao'); sessionStorage.setItem('speakloop.after','#/settings')")
+    page.goto(BASE + "?error=access_denied&error_description=user+cancelled")
+    page.wait_for_selector("section.acct-me")
+    page.wait_for_timeout(500)
+    ok(ev("SL.mode") == "account" and "취소" in page.inner_text("#toast") and page.locator("[data-link-note]").count() == 0, "연결 취소 → 로그인 그대로 · 알림만")
+    # 연결 끊기
+    ev("localStorage.setItem('fake.providers', '[\"kakao\",\"google\"]')")
+    page.reload()
+    page.wait_for_selector("[data-unlink=google]")
+    page.click("[data-unlink=google]")
+    page.wait_for_selector("[data-link=google]")
+    ok(ev("window.__unlinked") == "iid-google" and ev("localStorage.getItem('fake.providers')") == '["kakao"]', "Google 연결 끊기 → unlinkIdentity")
+    ok("끊었어요" in page.inner_text("#toast") and page.locator("[data-unlink]").count() == 0, "끊은 뒤: 하나만 남으면 끊기 버튼 없음")
+    ev("localStorage.setItem('fake.linkOff','1')")
+    page.click("[data-link=google]")
+    page.wait_for_function("document.querySelector('#toast').innerText.includes('준비되지')", timeout=10000)
+    ok(ev("sessionStorage.getItem('speakloop.linking')") is None, "서버에서 연결이 꺼져 있으면 안내 · 연결 흐름 지움")
+    ev("localStorage.removeItem('fake.linkOff'); localStorage.removeItem('fake.providers')")
     page.fill("[data-g=goal_name]", "캐나다 어학연수")
     page.fill("[data-g=goal_date]", "2027-01-04")
     page.select_option("[data-g=level]", "중급")
@@ -333,7 +390,7 @@ with sync_playwright() as p:
     ok(page.locator(".lesson-row").count() == 2, "목록 다시 읽음 (예시 + 리포트 쓴 수업)")
 
     # ---------- 10. 로그아웃 → 손님
-    page.goto(BASE + "#/stats")
+    page.goto(BASE + "#/settings")
     page.wait_for_selector("[data-logout]")
     page.click("[data-logout]")
     page.wait_for_selector(".hero", timeout=8000)
@@ -362,7 +419,7 @@ with sync_playwright() as p:
 
     # ---------- 12. 탈퇴
     ev("localStorage.setItem('speakloop.auth','1')")
-    page.goto(BASE + "#/stats")
+    page.goto(BASE + "#/settings")
     page.reload()
     page.wait_for_selector("[data-bye]")
     page.click("[data-bye]")

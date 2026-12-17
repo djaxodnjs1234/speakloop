@@ -1,7 +1,7 @@
 /* =========================================================
    SpeakLoop — app.js : 화면 전환(해시 라우터)과 화면들
    #/home · #/welcome(처음 안내) · #/about(사용한 모델) · #/install(내 Mac에 설치하기)
-   #/add(수업 추가: 카카오 계정 · 내 PC) · #/setup(시작하기·스튜디오 설정, 내 PC) · #/lessons · #/lesson/<id>[/<줄>|/report|/pron] · #/practice · #/sounds · #/sound/<패턴> · #/stats
+   #/add(수업 추가: 카카오 계정 · 내 PC) · #/setup(시작하기·스튜디오 설정, 내 PC) · #/lessons · #/lesson/<id>[/<줄>|/report|/pron] · #/practice · #/sounds · #/sound/<패턴> · #/stats(기록) · #/settings(설정: 내 계정 · 연습 · 백업 · 정보)
    #/start(처음 동의, 계정) · #/login(로그인: 카카오 · Google) · #/guide(사용법) · #/privacy · #/terms · #/delete-account(계정 삭제 방법)
    로그인 전(공개 사이트): 주소 없이 열면 첫 화면 #/intro → '1분 둘러보기'(js/tour.js, #/tour) · 로그인 · 그냥 둘러보기(#/home)
    ========================================================= */
@@ -320,7 +320,7 @@
       var learning = deck.filter(function (i) { return SL.statusOf(i.id) === 'learning'; }).length;
       var days = Object.keys(s.days).length;
       var flagRate = function (l) { return l.me_words ? (l.flags_high + l.flags_mid) / l.me_words * 100 : 0; };
-      view.innerHTML = '<header class="page-h"><h1>기록</h1></header>' + SL.AccountUI.accountCard() +
+      view.innerHTML = '<header class="page-h"><h1>기록</h1></header>' +
         '<section class="card"><div class="tiles">' +
           '<div class="tile"><b>' + days + '</b><span>연습한 날</span></div><div class="tile"><b>🔥 ' + SL.currentStreak() + '</b><span>연속 (최고 ' + s.streak.best + ')</span></div>' +
           '<div class="tile"><b>' + mastered + '</b><span>익힌 항목</span></div><div class="tile"><b>' + learning + '</b><span>연습 중</span></div>' +
@@ -329,63 +329,79 @@
         '<section class="card"><h3>발음 표시 / 내 말 100단어</h3>' + lineChart(P(flagRate)) + '<p class="muted sm">낮아질수록 좋아요.</p></section>' +
         '<section class="card"><h3>내 말 속도 (WPM)</h3>' + lineChart(P(function (l) { return l.me_wpm; })) + '</section>' +
         '<section class="card"><h3>내가 말한 비율</h3>' + lineChart(P(function (l) { return l.me_ratio; }, all), { pct: true }) + '</section>' +
-        '<section class="card"><h3>um·uh / 분</h3>' + lineChart(P(function (l) { return l.me_fpm; })) + '</section>' +
-        '<section class="card"><h3>⚙️ 설정</h3>' +
-          '<label class="set-row">하루 새 항목 <select data-set="dailyNew">' + [5, 10, 15, 20].map(function (n) { return '<option' + (n === s.settings.dailyNew ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>' +
-          '<label class="set-row">원어민 발음 우선 지역 <select data-set="region"><option value="ca"' + (s.settings.region === 'ca' ? ' selected' : '') + '>캐나다 → 미국</option><option value="us"' + (s.settings.region === 'us' ? ' selected' : '') + '>미국 → 캐나다</option></select></label>' +
-          '<label class="set-row">효과음 <input type="checkbox" data-set="sfx"' + (s.settings.sfx ? ' checked' : '') + '></label>' +
-          '<label class="set-row">음성인식 채점' + (SL.SR.available() ? '' : ' <small class="muted">(이 브라우저 미지원)</small>') + ' <input type="checkbox" data-set="sr"' + (s.settings.sr ? ' checked' : '') + '></label>' +
-          '<div class="set-btns"><button class="btn" data-mic>🎤 마이크 확인</button></div>' +
-          '<div class="set-btns"><button class="btn" data-export>⬇️ 내보내기</button><button class="btn" data-import>⬆️ 가져오기</button><input type="file" accept=".zip,.json,application/zip,application/json" data-file hidden></div>' +
-          '<p class="muted sm">' + (SL.Backup.withLessons()
-            ? '진도 · 내 녹음 · 이 Mac의 수업(받아 적기 · 발음 분석 · 리포트 · 음성)을 파일 하나로 내보내요. 다른 Mac의 SpeakLoop 스튜디오에서 가져오면 그대로 옮겨져요.'
-            : SL.mode === 'account' ? '진도는 내 계정에 저장돼 어느 기기에서 로그인해도 이어져요. 연습 녹음(내 목소리)은 이 기기에만 있어요 — 다른 기기로 옮기려면 내보내기 → 가져오기.'
-            : '진도와 연습 녹음은 이 기기(브라우저)에만 저장돼요. 다른 기기로 옮기려면 내보내기 → 가져오기. 로그인하면 진도가 계정에 저장돼요.') + '</p>' +
-          (SL.local || SL.Remote.cfg() ? '<a class="more left" href="#/connect">📱 ' + (SL.remote ? '내 Mac과 연결됨' : SL.local ? '폰 연결 (바깥에서도 쓰기)' : '내 Mac과 연결하기 (올리기 · 정밀 분석)') + '</a>' : '') +
-          (SL.local && !SL.remote ? '<a class="more left" href="#/setup">⚙️ ' + (SL.mode === 'personal' ? '시작하기 · 스튜디오 설정' : '스튜디오 설정 (리포트 AI · D-day)') + '</a>' : '') +
-          (SL.mode === 'personal' ? '' : '<a class="more left" href="#/welcome">👋 처음 안내 다시 보기</a>') +
-          '<a class="more left" href="#/about">🛠 어떻게 만드나요 (사용한 모델)</a>' +
-          (SL.local ? '' : '<a class="more left" href="#/privacy">🔒 개인정보 처리방침</a><a class="more left" href="#/terms">📄 이용약관</a>') +
-          (devs() ? '<p class="muted sm credit">만든 사람 · ' + devs() + '</p>' : '') +
-          '<p class="muted sm">SpeakLoop v' + SL.CONFIG.APP_VERSION + ' · 원어민 녹음: Wikimedia Commons(Wiktionary, Lingua Libre, CC BY-SA)' +
-            (SL.CONFIG.CONTACT && !SL.local ? ' · 문의: ' + esc(SL.CONFIG.CONTACT) : '') +
-            (SL.CONFIG.KAKAO_CHANNEL && !SL.local ? ' · <a href="' + esc(SL.CONFIG.KAKAO_CHANNEL) + '" target="_blank" rel="noopener">카카오톡 채널</a>' : '') + '</p>' +
-        '</section>';
-      SL.AccountUI.bindAccountCard(view);
-      if (SL.AccountUI.focusKey) SL.AccountUI.focusKey(view);
-      $$('[data-set]', view).forEach(function (el) {
-        el.onchange = function () {
-          var k = el.getAttribute('data-set');
-          s.settings[k] = el.type === 'checkbox' ? el.checked : (k === 'dailyNew' ? +el.value : el.value);
-          if (k === 'region') SL.Voice.clear();
-          SL.save(); SL.toast('저장했어요');
-        };
-      });
-      var file = $('[data-file]', view), btns = $$('[data-export], [data-import]', view);
-      var busy = function (on) { btns.forEach(function (b) { b.disabled = on; }); };
-      var step = function (msg) { SL.toast(msg, 60000); };
-      $('[data-mic]', view).onclick = function () { SL.Mic.check(); };
-      $('[data-export]', view).onclick = function () {
-        busy(true);
-        SL.Backup.exportAll(step).then(function (m) {
-          SL.toast('내보냈어요: 진도 · 내 녹음 ' + m.takes.length + '개' + (m.lessons.length ? ' · 수업 ' + m.lessons.length + '개' : ''), 3500);
-        }).catch(function () { SL.toast('내보내지 못했어요', 3000); }).then(function () { busy(false); });
-      };
-      $('[data-import]', view).onclick = function () { file.click(); };
-      file.onchange = function () {
-        var f = file.files[0]; file.value = ''; if (!f) return;
-        busy(true);
-        SL.Backup.importFile(f, step).then(function (msg) {
-          busy(false); SL.toast('', 1);
-          if (!msg) return;
-          alert(msg); location.reload();
-        }).catch(function (e) {
-          busy(false);
-          var m = e && e.message;
-          SL.toast(m && m !== '형식' && m !== 'zip' && !/JSON/.test(m) ? m : 'SpeakLoop 내보내기 파일이 아니에요', 3500);
-        });
+        '<section class="card"><h3>um·uh / 분</h3>' + lineChart(P(function (l) { return l.me_fpm; })) + '</section>';
+    });
+  }
+
+  /* ---------------- #/settings 설정 탭: 내 계정 · 연습 · 백업 · 정보 ---------------- */
+  function settings() {
+    tab('settings');
+    var s = SL.state;
+    var opt = function (v, label, cur) { return '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + label + '</option>'; };
+    view.innerHTML = '<header class="page-h"><h1>설정</h1></header>' +
+      SL.AccountUI.accountCard() +
+      '<section class="card"><h3>🔁 연습</h3>' +
+        '<label class="set-row">하루 새 항목 <select data-set="dailyNew">' + [5, 10, 15, 20].map(function (n) { return opt(n, n, s.settings.dailyNew); }).join('') + '</select></label>' +
+        '<label class="set-row">원어민 발음 우선 지역 <select data-set="region">' + opt('ca', '캐나다 → 미국', s.settings.region) + opt('us', '미국 → 캐나다', s.settings.region) + '</select></label>' +
+        '<label class="set-row">효과음 <input type="checkbox" data-set="sfx"' + (s.settings.sfx ? ' checked' : '') + '></label>' +
+        '<label class="set-row">음성인식 채점' + (SL.SR.available() ? '' : ' <small class="muted">(이 브라우저 미지원)</small>') + ' <input type="checkbox" data-set="sr"' + (s.settings.sr ? ' checked' : '') + '></label>' +
+        '<div class="set-btns"><button class="btn" data-mic>🎤 마이크 확인</button></div>' +
+      '</section>' +
+      '<section class="card"><h3>💾 백업</h3>' +
+        '<p class="muted sm">' + (SL.Backup.withLessons()
+          ? '진도 · 내 녹음 · 이 Mac의 수업(받아 적기 · 발음 분석 · 리포트 · 음성)을 파일 하나로 내보내요. 다른 Mac의 SpeakLoop 스튜디오에서 가져오면 그대로 옮겨져요.'
+          : SL.mode === 'account' ? '진도는 내 계정에 저장돼 어느 기기에서 로그인해도 이어져요. 연습 녹음(내 목소리)은 이 기기에만 있어요 — 다른 기기로 옮기려면 내보내기 → 가져오기.'
+          : '진도와 연습 녹음은 이 기기(브라우저)에만 저장돼요. 다른 기기로 옮기려면 내보내기 → 가져오기. 로그인하면 진도가 계정에 저장돼요.') + '</p>' +
+        '<div class="set-btns"><button class="btn" data-export>⬇️ 내보내기</button><button class="btn" data-import>⬆️ 가져오기</button><input type="file" accept=".zip,.json,application/zip,application/json" data-file hidden></div>' +
+      '</section>' +
+      (SL.local || SL.Remote.cfg() ? '<section class="card"><h3>💻 내 Mac</h3>' +
+        '<a class="more left" href="#/connect">📱 ' + (SL.remote ? '내 Mac과 연결됨' : SL.local ? '폰 연결 (바깥에서도 쓰기)' : '내 Mac과 연결하기 (올리기 · 정밀 분석)') + '</a>' +
+        (SL.local && !SL.remote ? '<a class="more left" href="#/setup">⚙️ ' + (SL.mode === 'personal' ? '시작하기 · 스튜디오 설정' : '스튜디오 설정 (리포트 AI · D-day)') + '</a>' : '') +
+      '</section>' : '') +
+      '<section class="card"><h3>ℹ️ 정보</h3>' +
+        (SL.mode === 'personal' ? '' : '<a class="more left" href="#/welcome">👋 처음 안내 다시 보기</a>') +
+        (SL.local ? '' : '<a class="more left" href="#/guide">📖 사용법</a>') +
+        '<a class="more left" href="#/about">🛠 어떻게 만드나요 (사용한 모델)</a>' +
+        (SL.local ? '' : '<a class="more left" href="#/privacy">🔒 개인정보 처리방침</a><a class="more left" href="#/terms">📄 이용약관</a>') +
+        (devs() ? '<p class="muted sm credit">만든 사람 · ' + devs() + '</p>' : '') +
+        '<p class="muted sm">SpeakLoop v' + SL.CONFIG.APP_VERSION + ' · 원어민 녹음: Wikimedia Commons(Wiktionary, Lingua Libre, CC BY-SA)' +
+          (SL.CONFIG.CONTACT && !SL.local ? ' · 문의: ' + esc(SL.CONFIG.CONTACT) : '') +
+          (SL.CONFIG.KAKAO_CHANNEL && !SL.local ? ' · <a href="' + esc(SL.CONFIG.KAKAO_CHANNEL) + '" target="_blank" rel="noopener">카카오톡 채널</a>' : '') + '</p>' +
+      '</section>';
+    SL.AccountUI.bindAccountCard(view);
+    if (SL.AccountUI.focusKey) SL.AccountUI.focusKey(view);
+    $$('[data-set]', view).forEach(function (el) {
+      el.onchange = function () {
+        var k = el.getAttribute('data-set');
+        s.settings[k] = el.type === 'checkbox' ? el.checked : (k === 'dailyNew' ? +el.value : el.value);
+        if (k === 'region') SL.Voice.clear();
+        SL.save(); SL.toast('저장했어요');
       };
     });
+    var file = $('[data-file]', view), btns = $$('[data-export], [data-import]', view);
+    var busy = function (on) { btns.forEach(function (b) { b.disabled = on; }); };
+    var step = function (msg) { SL.toast(msg, 60000); };
+    $('[data-mic]', view).onclick = function () { SL.Mic.check(); };
+    $('[data-export]', view).onclick = function () {
+      busy(true);
+      SL.Backup.exportAll(step).then(function (m) {
+        SL.toast('내보냈어요: 진도 · 내 녹음 ' + m.takes.length + '개' + (m.lessons.length ? ' · 수업 ' + m.lessons.length + '개' : ''), 3500);
+      }).catch(function () { SL.toast('내보내지 못했어요', 3000); }).then(function () { busy(false); });
+    };
+    $('[data-import]', view).onclick = function () { file.click(); };
+    file.onchange = function () {
+      var f = file.files[0]; file.value = ''; if (!f) return;
+      busy(true);
+      SL.Backup.importFile(f, step).then(function (msg) {
+        busy(false); SL.toast('', 1);
+        if (!msg) return;
+        alert(msg); location.reload();
+      }).catch(function (e) {
+        busy(false);
+        var m = e && e.message;
+        SL.toast(m && m !== '형식' && m !== 'zip' && !/JSON/.test(m) ? m : 'SpeakLoop 내보내기 파일이 아니에요', 3500);
+      });
+    };
   }
 
   /* ---------------- 사용한 모델 · 만든 방법 ---------------- */
@@ -402,7 +418,7 @@
       '<section class="card"><ol class="guide-steps">' +
         step('수업을 녹음해요', '화상영어 · 전화영어 · 회화 수업을 녹음해요. 줌 · 팀즈의 녹화나 폰 녹음기면 충분해요. ' +
           '녹음이 없으면 줌 · 팀즈 · 구글 미트 자막(vtt · srt)이나 클로바노트 · 카카오톡 대화 내보내기(txt)도 돼요.') +
-        step('로그인하고 올려요', (acct ? '' : '카카오나 Google로 로그인하면 내 계정이 생겨요. ') +
+        step('로그인하고 올려요', (acct ? '' : '카카오나 Google로 로그인하면 내 계정이 생겨요 (둘 다 쓰려면 설정 탭에서 연결해요). ') +
           '<b>＋ 수업 추가</b>에 파일을 끌어다 놓아요. 한 수업에 보통 5~15분 걸리고, 창을 닫아도 계속 처리돼요. ' +
           '교정 리포트까지 받으려면 <b>내 Claude API 키</b>를 넣고 리포트 AI(빠르게 · 균형 · 꼼꼼하게)를 골라요.',
           acct ? '<a class="btn sm primary" href="#/add">＋ 수업 올리기</a>' : '') +
@@ -421,7 +437,7 @@
         '<dt>돈이 드나요?</dt><dd>받아 적기 · 발음 분석 · 연습은 무료예요 (한 사람이 한 달에 올릴 수 있는 수는 정해져 있어요). ' +
           '<b>교정 리포트</b>는 AI(Claude) 요금이 들어서 <b>내 Claude API 키</b>로 써요 — 요금은 내 Anthropic 계정에 청구되고, 리포트 1개에 빠르게 약 15원 · 균형 약 300원 · 꼼꼼하게 약 600원이에요.</dd>' +
         '<dt>Claude API 키는 어떻게 받나요?</dt><dd><a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a>에 가입 → 결제(Billing)에서 크레딧을 조금 넣고 → API Keys에서 키를 만들어요. ' +
-          '로그인한 뒤 <b>기록 탭 → 내 Claude API 키</b>에 붙여 넣으면 돼요. 월 사용 한도를 걸어 두면 안심이에요. Claude 앱 구독(Pro · Max)과는 따로예요.</dd>' +
+          '로그인한 뒤 <b>설정 탭 → 내 Claude API 키</b>에 붙여 넣으면 돼요. 월 사용 한도를 걸어 두면 안심이에요. Claude 앱 구독(Pro · Max)과는 따로예요.</dd>' +
         '<dt>녹음은 어디로 가나요?</dt><dd>녹음 소리는 SpeakLoop 처리 컴퓨터에서만 받아 적고, 원본은 처리가 끝나면 바로 지워요. 리포트를 쓸 때는 받아 적은 글만 내 키로 AI(Claude)에 보내요. ' +
           '<a href="#/privacy">개인정보 처리방침</a></dd>' +
         '<dt>선생님 목소리가 들어가도 되나요?</dt><dd>선생님께 이 서비스로 분석한다는 걸 알리고 올려 주세요. 수업 화면에서 언제든 지울 수 있어요.</dd>' +
@@ -433,17 +449,17 @@
     if (!acct) SL.Account.providers();
   }
 
-  // 만든 사람 (core.js DEVELOPERS) — 첫 화면 · 기록 탭 · 어떻게 만드나요
+  // 만든 사람 (core.js DEVELOPERS) — 첫 화면 · 설정 · 어떻게 만드나요
   function devs() { return (SL.CONFIG.DEVELOPERS || []).map(esc).join(' · '); }
 
   function about() {
-    tab('stats');
+    tab('settings');
     var row = function (what, model, id, desc) {
       return '<div class="mdl-row"><div class="mdl-what">' + what + '</div><div class="mdl-body"><b class="mdl-name">' + model + '</b>' +
         (id ? '<code>' + id + '</code>' : '') + '<p>' + desc + '</p></div></div>';
     };
     var mac = SL.local && !SL.remote;   // 이 Mac 의 스튜디오 창: 리포트는 각자 구독 계정으로
-    view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/stats">←</a><h1>어떻게 만드나요</h1>' +
+    view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/settings">←</a><h1>어떻게 만드나요</h1>' +
       '<p class="muted">녹음 한 개가 수업이 되기까지 어떤 모델이 무엇을 하는지 정리했어요.</p></header>' +
       '<section class="card mdl-card"><h3>🎧 녹음 처리 — 공개 AI 모델</h3>' +
         '<p class="muted sm">' + (mac ? '이 Mac 안에서만 계산해요. 녹음 소리를 인터넷으로 보내지 않아요.'
@@ -462,7 +478,7 @@
           row('📋 교정 리포트 (선택)', 'ChatGPT · Codex', 'codex exec · 그 계정의 기본 모델', 'ChatGPT 계정을 고르면 같은 규칙으로 OpenAI 모델이 리포트를 써요.')
         : '<p class="muted sm">받아 적은 글과 발음 판정 결과만 Anthropic의 Claude API로 보내 리포트를 써요. API로 보낸 내용은 AI 학습에 쓰이지 않아요. ' +
             '스크립트와 발음 판정 결과를 읽고, 선생님이 고쳐 준 것 · 어색한 표현 · 발음 우선순위 · 쓸 만한 표현 · 다음 수업에서 물어볼 것을 한국어로 정리해요. ' +
-            '리포트는 <b>내 Claude API 키</b>(기록 탭)로 쓰고, 요금은 내 Anthropic 계정에 청구돼요. 키가 없으면 리포트 없이 만들고, 나중에 수업 화면에서 ‘리포트 쓰기’를 누를 수 있어요. ' +
+            '리포트는 <b>내 Claude API 키</b>(설정 탭)로 쓰고, 요금은 내 Anthropic 계정에 청구돼요. 키가 없으면 리포트 없이 만들고, 나중에 수업 화면에서 ‘리포트 쓰기’를 누를 수 있어요. ' +
             '<b>셋 중 하나를 골라요</b> (리포트 1개 기준 요금 어림).</p>' +
           row('⚡ 빠르게', 'Claude Haiku 5.5', 'claude-haiku-5-5 · Claude API · 약 15원', '가장 빠르고 가벼운 모델이에요. 핵심 교정 위주로 짚어요.') +
           row('⚖️ 균형 (추천)', 'Claude Sonnet 5.5', 'claude-sonnet-5-5 · Claude API · 약 300원', '속도와 꼼꼼함이 알맞은 모델이에요. 처음이면 이걸로 해 보세요.') +
@@ -559,17 +575,18 @@
       case 'start': tab(''); if (SL.Account.needAgree()) return SL.AccountUI.startScreen(view); location.replace('#/home'); return;
       case 'login': tab(''); if (SL.mode === 'account' || SL.local) { location.replace('#/home'); return; } return SL.AccountUI.loginScreen(view);
       case 'guide': tab('home'); return guide();
-      case 'privacy': case 'terms': tab('stats'); return SL.Legal.page(view, parts[0]);
-      case 'delete-account': tab('stats'); return SL.Legal.deletePage(view);
+      case 'privacy': case 'terms': tab('settings'); return SL.Legal.page(view, parts[0]);
+      case 'delete-account': tab('settings'); return SL.Legal.deletePage(view);
       case 'practice': return practice(parts.slice(1).join('/'));
       case 'sounds': return sounds();
       case 'sound': return sound(parts[1]);
       case 'stats': return stats();
+      case 'settings': return settings();
       case 'about': return about();
       case 'install': return install();
-      case 'setup': tab('stats'); return SL.StudioUI.setupScreen(view);
-      case 'connect': tab('stats'); return SL.RemoteUI.connectScreen(view);
-      case 'pair': tab('stats'); return SL.RemoteUI.pairScreen(view, query);
+      case 'setup': tab('settings'); return SL.StudioUI.setupScreen(view);
+      case 'connect': tab('settings'); return SL.RemoteUI.connectScreen(view);
+      case 'pair': tab('settings'); return SL.RemoteUI.pairScreen(view, query);
       default: return home();
     }
   }

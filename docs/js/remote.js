@@ -143,7 +143,7 @@
 
   /* #/connect */
   UI.connectScreen = function (view) {
-    var head = '<header class="page-h"><a class="icon-btn" href="#/stats">←</a><h1>📱 내 Mac과 연결</h1>' +
+    var head = '<header class="page-h"><a class="icon-btn" href="#/settings">←</a><h1>📱 내 Mac과 연결</h1>' +
       '<p class="muted">연결하면 폰 · 다른 브라우저의 웹에서도 수업 녹음 올리기와 정밀 발음 분석이 되고, 진도와 내 녹음이 Mac과 똑같이 맞춰져요. Mac이 켜져 있을 때만 돼요.</p></header>';
     var c = SL.Remote.cfg();
     if (SL.remote) {

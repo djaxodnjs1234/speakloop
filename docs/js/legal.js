@@ -53,8 +53,8 @@
       '</ul>' +
       '<h3>3. 처리 위탁</h3>' + table([
         ['Supabase, Inc.', '회원 정보 · 수업 데이터 · 파일 저장, 로그인 처리 (서버: 대한민국 서울 리전)'],
-        ['카카오', '카카오 로그인 (카카오로 가입한 경우)'],
-        ['Google', 'Google 로그인 (Google로 가입한 경우)']
+        ['카카오', '카카오 로그인 (카카오로 가입하거나 계정에 연결한 경우)'],
+        ['Google', 'Google 로그인 (Google로 가입하거나 계정에 연결한 경우)']
       ]) +
       '<h3>4. 국외 이전</h3>' + L.abroadTable() +
       '<h3>5. 제3자 제공</h3><p>이용자의 개인정보를 제3자에게 제공하지 않아요. 법령에 따른 요청이 있는 경우만 예외예요.</p>' +
@@ -63,7 +63,7 @@
         '<li>수업을 지우면 그 수업의 글 · 리포트 · 음성을 지워요.</li>' +
         '<li>전자 파일은 복구할 수 없는 방법으로 지워요.</li>' +
       '</ul>' +
-      '<h3>7. 이용자의 권리</h3><p>언제든 기록 탭에서 내 정보를 보고 고치고(내 계정), 내려받고(내 데이터 내려받기), 수업을 지우고, 탈퇴할 수 있어요(<a href="#/delete-account">계정 삭제 방법</a>). 그 밖의 요청은 아래 연락처로 보내 주세요. 지체 없이 처리할게요.</p>' +
+      '<h3>7. 이용자의 권리</h3><p>언제든 설정 탭에서 내 정보를 보고 고치고(내 계정), 내려받고(내 데이터 내려받기), 수업을 지우고, 탈퇴할 수 있어요(<a href="#/delete-account">계정 삭제 방법</a>). 그 밖의 요청은 아래 연락처로 보내 주세요. 지체 없이 처리할게요.</p>' +
       '<h3>8. 안전하게 지키는 방법</h3><ul>' +
         '<li>모든 통신은 암호화(HTTPS)해요.</li><li>데이터베이스 행 단위 접근 제어로 본인 데이터만 읽을 수 있어요.</li>' +
         '<li>파일 저장소는 비공개이고, 음성은 몇 시간 뒤 만료되는 주소로만 재생해요.</li><li>운영자만 관리 키를 갖고, 관리 키는 처리 컴퓨터 밖으로 내보내지 않아요.</li>' +
@@ -94,7 +94,7 @@
       '<h3>5. 자동 분석의 한계</h3><p>받아 적기 · 발음 판정 · 리포트는 AI가 자동으로 만들어 틀릴 수 있어요. 학습 참고용으로만 쓰고, 시험 · 평가 · 공식 판단에 쓰지 마세요.</p>' +
       '<h3>6. 서비스 변경 · 중단</h3><p>서비스를 고치거나 바꿀 수 있고, 부득이하면 중단할 수 있어요. 중단할 때는 30일 전에 알리고, 그동안 내 데이터를 내려받을 수 있게 할게요.</p>' +
       '<h3>7. 책임</h3><p>무료 서비스라서, 운영자의 고의 · 중대한 과실이 아닌 한 서비스 이용으로 생긴 손해(결과의 오류, 일시적인 장애 등)에 대해 책임지지 않아요.</p>' +
-      '<h3>8. 탈퇴</h3><p>기록 탭 → 내 계정 → 회원 탈퇴에서 언제든 탈퇴할 수 있고, 데이터는 개인정보 처리방침에 따라 지워져요.</p>' +
+      '<h3>8. 탈퇴</h3><p>설정 탭 → 회원 탈퇴에서 언제든 탈퇴할 수 있고, 데이터는 개인정보 처리방침에 따라 지워져요.</p>' +
       '<h3>9. 문의</h3>' + table([['운영', who()], ['연락처', contact()]]) +
       '<p class="muted sm">이 약관은 대한민국 법을 따르고, 다툼이 생기면 민사소송법에 따른 법원에서 해결해요.</p>';
   }
@@ -104,11 +104,11 @@
   // #/delete-account : 계정 삭제 방법 (Play 스토어 '계정 삭제 URL' — 로그인하지 않고도 읽을 수 있게)
   L.deletePage = function (view) {
     var on = SL.mode === 'account';
-    view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/stats">←</a><h1>SpeakLoop 계정 삭제</h1></header>' +
+    view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/settings">←</a><h1>SpeakLoop 계정 삭제</h1></header>' +
       '<section class="card legal">' +
         '<h3>앱 · 웹에서 직접 지우기</h3><ol>' +
           '<li>SpeakLoop 앱(또는 웹)에서 카카오 · Google로 로그인해요.</li>' +
-          '<li>아래 메뉴 <b>기록</b> 탭 → <b>내 계정</b> 카드 → <b>회원 탈퇴</b>를 눌러요.</li>' +
+          '<li>아래 메뉴 <b>설정</b> 탭 → <b>계정 관리</b> → <b>회원 탈퇴</b>를 눌러요.</li>' +
           '<li>확인 창에서 <b>탈퇴</b>라고 입력하면 바로 지워져요.</li>' +
         '</ol>' +
         '<h3>로그인할 수 없을 때</h3><p>아래 연락처로 로그인했던 방법(카카오 · Google)과 닉네임 · 이메일을 알려 주세요. 본인인지 확인한 뒤 7일 안에 지우고 알려 드려요.</p>' +
@@ -119,11 +119,11 @@
         '</ul><p>계정 · 수업 · 진도 · 키는 탈퇴하는 즉시 지우고, 저장소의 음성 파일은 하루 안에 지워요. 따로 남겨 두는 정보는 없어요.</p>' +
         '<h3>연락처</h3>' + table([['운영', who()], ['연락처', contact()]]) +
       '</section>' +
-      '<p class="center">' + (on ? '<a class="btn primary" href="#/stats">내 계정으로 가기</a>' : '<a class="btn primary" href="#/login">로그인하고 지우기</a>') + '</p>' +
+      '<p class="center">' + (on ? '<a class="btn primary" href="#/settings">내 계정으로 가기</a>' : '<a class="btn primary" href="#/login">로그인하고 지우기</a>') + '</p>' +
       '<p class="muted sm center"><a href="#/privacy">개인정보 처리방침 보기 →</a></p>';
   };
   L.page = function (view, kind) {
-    view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/stats">←</a><h1>' + (kind === 'terms' ? '이용약관' : '개인정보 처리방침') + '</h1></header>' +
+    view.innerHTML = '<header class="page-h"><a class="icon-btn" href="#/settings">←</a><h1>' + (kind === 'terms' ? '이용약관' : '개인정보 처리방침') + '</h1></header>' +
       '<section class="card legal">' + L.html(kind).replace(/^<h2>[^<]*<\/h2>/, '') + '</section>' +
       '<p class="muted sm center"><a href="#/' + (kind === 'terms' ? 'privacy' : 'terms') + '">' + (kind === 'terms' ? '개인정보 처리방침' : '이용약관') + ' 보기 →</a></p>';
   };

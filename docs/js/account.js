@@ -1,7 +1,7 @@
 /* =========================================================
    account.js — 로그인 계정: 카카오 · Google (서비스 모드, Supabase)
    - SL.Account     : 로그인 · 세션 · 내 정보 · 진도 저장(계정에) · 데이터(내 수업) 바꿔 끼우기
-   - SL.AccountUI   : 로그인(#/login) · 동의(#/start) · 수업 추가(#/add, 리포트 모델 고르기) · 내 계정 카드(기록 탭) · 수업 지우기
+   - SL.AccountUI   : 로그인(#/login) · 동의(#/start) · 수업 추가(#/add, 리포트 모델 고르기) · 내 계정 카드(설정 #/settings) · 수업 지우기
                       · 로그인 버튼 · 미리 보기 안내 막대 · 예시 수업 끝의 '내 수업으로 해 보기'
    로그인 방법(카카오 · Google)은 Supabase 의 /auth/v1/settings 에서 켜진 것만 버튼으로 보인다 (A.providers).
    로그인 전(공개 사이트)에는 사이트에 있는 예시 수업(data/ · media/)을 보여 준다.
@@ -66,7 +66,7 @@
     bad_model: '리포트 AI 를 다시 골라 주세요.',
     need_abroad: '리포트를 쓰려면 국외 이전(Anthropic) 동의가 필요해요.',
     bad_key: 'Claude API 키 모양이 아니에요. sk-ant- 로 시작하는 키를 붙여 넣어 주세요.',
-    need_key: '먼저 기록 탭에서 내 Claude API 키를 넣어 주세요.',
+    need_key: '먼저 설정 탭에서 내 Claude API 키를 넣어 주세요.',
     busy: '이 수업은 지금 처리 중이에요. 끝난 뒤 다시 해 주세요.',
     service_full: '이번 달 서비스 처리량이 다 찼어요. 다음 달 1일에 다시 열려요.',
     quota: '이번 달 올리기 횟수를 다 썼어요. 매달 1일에 다시 채워져요.',
@@ -124,7 +124,11 @@
     provider = PROVIDERS[provider] ? provider : 'kakao';
     var name = PROVIDERS[provider];
     if (!A.configured()) { SL.toast('계정 기능을 준비하고 있어요. 곧 열려요!', 3000); return; }
-    try { sessionStorage.setItem('speakloop.after', /^#\/(start|privacy|terms|login)/.test(location.hash) ? '#/home' : (location.hash || '#/home')); } catch (e) { /* 무시 */ }
+    try {
+      sessionStorage.setItem('speakloop.after', /^#\/(start|privacy|terms|login)/.test(location.hash) ? '#/home' : (location.hash || '#/home'));
+      sessionStorage.removeItem(LINKING);
+      localStorage.setItem(LOGIN_WITH, provider);
+    } catch (e) { /* 무시 */ }
     SL.toast(name + ' 로그인으로 이동해요…', 4000);
     client().then(function (sb) {
       var opt = { redirectTo: location.origin + location.pathname };
@@ -134,8 +138,96 @@
       .catch(function () { SL.toast(name + ' 로그인을 열지 못했어요. 잠시 뒤 다시 해 주세요.', 3500); });
   };
   function forgetLocal() {
-    if (A.user) SL.store.remove('speakloop.state.u.' + A.user.id);
+    if (A.user) { SL.store.remove('speakloop.state.u.' + A.user.id); SL.store.remove(syncedKey()); }
   }
+
+  /* ---------------- 계정 연결: 카카오 · Google 을 한 계정에 (Supabase 수동 연결) ----------------
+     로그인한 채로 다른 방법의 로그인 화면에 다녀오면 그 방법이 이 계정에 붙는다 → 어느 쪽으로 로그인해도 같은 계정.
+     이미 다른 SpeakLoop 계정에서 쓰는 로그인은 서버가 거절한다(identity_already_exists). */
+  var LINKING = 'speakloop.linking', LOGIN_WITH = 'speakloop.loginWith';
+  function takeLinking() {
+    try { var p = sessionStorage.getItem(LINKING); sessionStorage.removeItem(LINKING); return PROVIDERS[p] ? p : null; } catch (e) { return null; }
+  }
+  /* 로그인 · 연결이 실패하고 돌아온 주소(?error=… · #error=…)에서 까닭을 읽는다 */
+  function redirectError() {
+    var qs = new URLSearchParams(location.search), hs = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+    var err = qs.get('error') || hs.get('error');
+    if (!err) return null;
+    var desc = qs.get('error_description') || hs.get('error_description') || '';
+    return { code: qs.get('error_code') || hs.get('error_code') || '', desc: desc, cancelled: /access_denied|cancel/i.test(err + ' ' + desc) };
+  }
+  function linkError(f, p) {
+    var name = A.providerName(p) || '그';
+    if (f.cancelled) return '계정 연결을 취소했어요.';
+    if (f.code === 'identity_already_exists' || /already linked/i.test(f.desc)) {
+      return /another user/i.test(f.desc) || !f.desc
+        ? '이 ' + name + ' 계정은 이미 다른 SpeakLoop 계정에서 쓰고 있어요. 그 계정으로 로그인해 탈퇴하면 여기에 연결할 수 있어요 (그 계정의 수업을 옮겨야 하면 문의해 주세요).'
+        : '이 ' + name + ' 계정은 이미 연결돼 있어요.';
+    }
+    return name + ' 계정을 연결하지 못했어요. 잠시 뒤 다시 해 주세요.';
+  }
+  A.link = function (provider, btn) {
+    if (!A.on() || !A.sb || !PROVIDERS[provider]) return;
+    var name = A.providerName(provider);
+    if (navigator.onLine === false) return SL.toast('인터넷에 연결된 상태에서 연결해 주세요.', 3000);
+    if (btn) btn.disabled = true;
+    try { if (!PROVIDERS[localStorage.getItem(LOGIN_WITH)]) localStorage.setItem(LOGIN_WITH, loginVia()); } catch (e) { /* 무시 */ }
+    // 다른 화면에 다녀오기 전에 진도를 먼저 올린다 (오래 걸리면 기다리지 않는다)
+    Promise.race([Sync.run(), new Promise(function (r) { setTimeout(r, 8000); })]).then(function () {
+      try { sessionStorage.setItem('speakloop.after', '#/settings'); sessionStorage.setItem(LINKING, provider); } catch (e) { /* 무시 */ }
+      var opt = { redirectTo: location.origin + location.pathname };
+      if (provider === 'google') opt.queryParams = { prompt: 'select_account' };
+      SL.toast(name + ' 화면으로 이동해요…', 4000);
+      return A.sb.auth.linkIdentity({ provider: provider, options: opt });
+    }).then(function (r) { if (r && r.error) throw r.error; }).catch(function (e) {
+      try { sessionStorage.removeItem(LINKING); } catch (x) { /* 무시 */ }
+      if (btn) btn.disabled = false;
+      var off = (e && e.code) === 'manual_linking_disabled' || /manual linking/i.test(String((e && e.message) || ''));
+      SL.toast(off ? '계정 연결이 아직 준비되지 않았어요.' : name + ' 연결을 시작하지 못했어요. 잠시 뒤 다시 해 주세요.', 3500);
+    });
+  };
+  /* 이 계정에 붙은 로그인 방법 [{ identity_id, provider, identity_data: { email } … }] — 1분 동안 기억 */
+  var ids = { user: null, list: null, at: 0, err: false, p: null };
+  A.identities = function (force) {
+    var uid = A.user && A.user.id;
+    if (ids.user !== uid) ids = { user: uid, list: null, at: 0, err: false, p: null };
+    if (ids.p) return ids.p;
+    if (!force && ids.list && Date.now() - ids.at < 60000) return Promise.resolve(ids.list);
+    var done = function () { ids.p = null; };
+    ids.p = Promise.all([q(A.sb.auth.getUserIdentities()), A.providers()]).then(function (r) {
+      var list = ((r[0] && r[0].identities) || []).filter(function (i) { return PROVIDERS[i.provider]; });
+      if (ids.user === uid) { ids.list = list; ids.at = Date.now(); ids.err = false; }
+      done();
+      return list;
+    }, function (e) { if (ids.user === uid) ids.err = true; done(); throw e; });
+    return ids.p;
+  };
+  A.unlink = function (provider, btn) {
+    var list = ids.list || [];
+    var one = list.filter(function (i) { return i.provider === provider; })[0];
+    var rest = list.filter(function (i) { return i.provider !== provider; }).map(function (i) { return A.providerName(i.provider); });
+    if (!one || !rest.length) return;
+    var name = A.providerName(provider);
+    if (!confirm(name + ' 연결을 끊을까요?\n끊은 뒤에는 ' + rest.join(' · ') + '로 로그인해야 이 계정의 수업 · 진도를 볼 수 있어요.\n' +
+      name + '로 로그인하면 새 계정이 따로 만들어져요.')) return;
+    btn.disabled = true;
+    q(A.sb.auth.unlinkIdentity(one)).then(function () {
+      ids.list = list.filter(function (i) { return i !== one; });
+      try { if (localStorage.getItem(LOGIN_WITH) === provider) localStorage.removeItem(LOGIN_WITH); } catch (e) { /* 무시 */ }
+      // 세션의 로그인 방법 목록(app_metadata)도 새로 받는다
+      return Promise.resolve(A.sb.auth.refreshSession()).then(function (r) {
+        var s = r && r.data && r.data.session;
+        if (s && s.user) A.user = s.user;
+      }).catch(function () { /* 다음에 다시 */ });
+    }).then(function () {
+      paintIds();
+      SL.toast(name + ' 연결을 끊었어요');
+      A.identities(true).then(paintIds, function () { /* 무시 */ });
+    }, function (e) {
+      btn.disabled = false;
+      SL.toast((e && e.code) === 'single_identity_not_deletable' ? '로그인 방법이 하나뿐이라 끊을 수 없어요.' : '연결을 끊지 못했어요. 잠시 뒤 다시 해 주세요.', 3500);
+    });
+  };
   A.logout = function (msg, gone) {   // gone: 탈퇴로 서버 세션이 이미 없음 → 이 기기 것만 지움
     A.leaving = true;
     var done = function () {
@@ -157,11 +249,15 @@
     if (/[?&](code|error|error_description)=/.test(location.search)) history.replaceState(null, '', location.pathname + afterHash());
   }
   A.ready = SL.localReady.then(function () {
+    var linking = takeLinking();   // 계정 연결하러 (카카오 · Google 화면에) 다녀왔는지
     if (!A.enabled() || !SL.hasAccountSession()) return false;
     var back = /[?&](code|error)=/.test(location.search);
-    var denied = /[?&]error=/.test(location.search);
+    var fail = back ? redirectError() : null;
     var after = null;
     if (back) { try { after = sessionStorage.getItem('speakloop.after'); } catch (e) { /* 무시 */ } }
+    // 실패하고 돌아온 주소(?error=…)는 supabase-js 가 보기 전에 지운다 — 예전 supabase-js 는 이 주소를 보면 지금 세션까지 지웠다.
+    // 버전이 바뀌어도 계정 연결을 취소했다고 로그아웃되지 않게
+    if (fail) history.replaceState(null, '', location.pathname + (after && /^#\//.test(after) ? after : '#/home'));
     return client().then(function (sb) {
       return sb.auth.getSession();   // ?code= 로 돌아왔으면 여기서 세션으로 바꾼다
     }).then(function (r) {
@@ -171,10 +267,10 @@
         try { sessionStorage.removeItem('speakloop.after'); } catch (e) { /* 무시 */ }
       }
       if (!session) {
-        if (back) SL.toast(denied ? '로그인을 취소했어요' : '로그인하지 못했어요. 다시 해 주세요.', 3000);
+        if (back) SL.toast(fail && fail.cancelled ? '로그인을 취소했어요' : '로그인하지 못했어요. 다시 해 주세요.', 3000);
         return false;
       }
-      return enter(session, back);
+      return enter(session, back && !linking, back && linking ? { provider: linking, fail: fail } : null);
     }).catch(function () { cleanUrl(); return false; });
   }).then(function (on) {
     var m = takeFlash();
@@ -183,8 +279,9 @@
     return on;
   });
 
-  function enter(session, justLoggedIn) {
+  function enter(session, justLoggedIn, link) {
     A.user = session.user;
+    A.syncState.at = +(SL.store.get(syncedKey()) || 0);
     SL.mode = 'account'; SL.local = false; SL.remote = false; SL.remoteDown = false;
     document.documentElement.classList.remove('pc-mode');
     document.documentElement.classList.add('acct');
@@ -194,6 +291,13 @@
       SL.applySettings(A.profile.settings || {});
       Sync.run();
       if (justLoggedIn && !A.needAgree()) setTimeout(function () { SL.toast('👋 ' + (A.nick() ? A.nick() + '님, ' : '') + '다시 오셨네요', 2500); }, 300);
+      if (link) {   // 계정 연결하고 돌아옴 → 설정 화면에 결과
+        A.linkNote = link.fail && !link.fail.cancelled ? linkError(link.fail, link.provider) : '';
+        setTimeout(function () {
+          SL.toast(link.fail ? linkError(link.fail, link.provider)
+            : '✓ ' + A.providerName(link.provider) + ' 로그인을 연결했어요 — 이제 어느 쪽으로 로그인해도 같은 계정이에요', link.fail && !link.fail.cancelled ? 7000 : 4000);
+        }, 300);
+      }
       return true;
     }).catch(function () {
       A.offline = true;   // 인터넷이 끊김: 계정 모드는 유지하고, 화면이 다시 시도
@@ -272,6 +376,14 @@
   /* ---------------- 진도: 이 기기(사용자별 키) + 내 계정(profiles.progress) ----------------
      합치는 규칙은 remote.js 의 SL.Sync.merge 와 같다 (어느 기기에서 했든 잃지 않게). */
   function userKey() { return 'speakloop.state.u.' + A.user.id; }
+  function syncedKey() { return 'speakloop.synced.u.' + (A.user && A.user.id); }
+  /* 동기화 상태 (설정 → 내 계정에 보임): idle · syncing · ok · error · offline, at = 마지막으로 맞춘 시각 */
+  A.syncState = { status: 'idle', at: 0 };
+  function setSync(status) {
+    A.syncState.status = status;
+    if (status === 'ok' && A.user) { A.syncState.at = Date.now(); SL.store.set(syncedKey(), A.syncState.at); }
+    window.dispatchEvent(new Event('sl-sync-state'));
+  }
   function replaceState(src) {
     var s = SL.state, keep = s.settings;   // 기기 설정(효과음 · 하루 새 항목 …)은 그대로
     Object.keys(s).forEach(function (k) { delete s[k]; });
@@ -325,7 +437,11 @@
       clearTimeout(timer);
       if (!A.on() || !A.sb || A.leaving) return Promise.resolve(false);
       if (running) { again = true; return running; }
-      running = once().catch(function () { return false; }).then(function (r) {
+      setSync('syncing');
+      running = once().then(function (r) { setSync('ok'); return r; }, function () {
+        setSync(navigator.onLine === false ? 'offline' : 'error');
+        return false;
+      }).then(function (r) {
         running = null;
         if (again) { again = false; return run(); }
         return r;
@@ -340,6 +456,9 @@
     if (document.visibilityState === 'visible') Sync.run();
   });
   window.addEventListener('pagehide', function () { if (A.on()) Sync.run(); });
+  window.addEventListener('online', function () {   // 인터넷이 다시 되면 못 올린 진도를 올린다
+    if (A.on() && /offline|error/.test(A.syncState.status)) Sync.run();
+  });
 
   /* ================================================================ 화면 ================================================================ */
   var KAKAO_SVG = '<svg class="kakao-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.48 3 2 6.5 2 10.82c0 2.8 1.87 5.25 4.68 6.64l-.95 3.48c-.08.3.26.55.52.38l4.15-2.74c.52.06 1.05.1 1.6.1 5.52 0 10-3.5 10-7.86S17.52 3 12 3z"/></svg>';
@@ -455,12 +574,76 @@
       };
     });
   }
-  function provBadge() {
-    var p = (A.user && A.user.app_metadata && A.user.app_metadata.provider) || 'kakao';
-    return '<span class="prov-badge ' + (p === 'google' ? 'google' : 'kakao') + '">' + esc(A.providerName(p)) + '</span>';
+  /* ---------------- 설정 → 내 계정: 로그인 방법(카카오 · Google 연결) · 동기화 ---------------- */
+  // 이 계정에 붙은 로그인 방법: 서버에서 받은 목록, 아직이면 세션의 app_metadata
+  function linkedProviders() {
+    if (ids.list && ids.user === (A.user && A.user.id)) return ids.list.map(function (i) { return i.provider; });
+    var m = (A.user && A.user.app_metadata) || {};
+    var ps = (m.providers && m.providers.length ? m.providers : [m.provider || 'kakao']).filter(function (p) { return PROVIDERS[p]; });
+    return ps.length ? ps : ['kakao'];
   }
+  // 지금 로그인한 방법: 이 기기에서 누른 버튼 → 가장 최근에 쓴 로그인 → 처음 가입한 방법
+  function loginVia() {
+    var linked = linkedProviders(), p = null;
+    try { p = localStorage.getItem(LOGIN_WITH); } catch (e) { /* 무시 */ }
+    if (p && linked.indexOf(p) >= 0) return p;
+    if (ids.list && ids.list.length) {
+      return ids.list.slice().sort(function (a, b) { return String(b.last_sign_in_at || '').localeCompare(String(a.last_sign_in_at || '')); })[0].provider;
+    }
+    var m = (A.user && A.user.app_metadata) || {};
+    return PROVIDERS[m.provider] ? m.provider : linked[0];
+  }
+  function viaText() {
+    var s = A.status || {};
+    return esc(A.providerName(loginVia())) + ' 계정으로 로그인' + (s.limit ? ' · 이번 달 올리기 ' + s.used + '/' + s.limit : '');
+  }
+  function idRows() {
+    var list = ids.user === (A.user && A.user.id) ? ids.list : null, linked = linkedProviders();
+    var shown = Object.keys(PROVIDERS).filter(function (p) { return linked.indexOf(p) >= 0 || !A.prov || A.prov[p]; });
+    return shown.map(function (p) {
+      var on = linked.indexOf(p) >= 0;
+      var idt = list && list.filter(function (i) { return i.provider === p; })[0];
+      var mail = idt && idt.identity_data && idt.identity_data.email;
+      var act = on ? (list && linked.length > 1 ? '<button class="link-btn" data-unlink="' + p + '">연결 끊기</button>' : '')
+        : '<button class="btn sm" data-link="' + p + '">연결하기</button>';
+      return '<div class="id-row' + (on ? ' on' : '') + '" data-id-row="' + p + '"><span class="id-logo ' + p + '">' + (p === 'google' ? GOOGLE_SVG : KAKAO_SVG) + '</span>' +
+        '<span class="grow"><b>' + PROVIDERS[p] + '</b><small>' + (on ? '✓ 연결됨' + (mail ? ' · ' + esc(mail) : '') : '연결 안 됨') + '</small></span>' + act + '</div>';
+    }).join('') +
+      (ids.err && !list ? '<p class="muted sm">연결된 로그인 방법을 불러오지 못했어요. <button class="link-btn inline" data-ids-retry>다시 시도</button></p>' : '');
+  }
+  function idNote() {
+    var linked = linkedProviders(), miss = Object.keys(PROVIDERS).filter(function (p) { return linked.indexOf(p) < 0 && (!A.prov || A.prov[p]); });
+    return miss.length ? '<p class="warn-note sm">⚠️ 연결하지 않은 ' + miss.map(A.providerName).join(' · ') + '로 로그인하면 새 계정이 따로 만들어져요. 둘 다 쓰려면 먼저 여기서 연결해 주세요.</p>' : '';
+  }
+  function paintIds() {
+    var box = document.querySelector('[data-id-box]');
+    if (box) box.innerHTML = idRows();
+    var n = document.querySelector('[data-id-note]');
+    if (n) n.innerHTML = idNote();
+    var v = document.querySelector('[data-via]');
+    if (v) v.innerHTML = viaText();
+  }
+  function ago(t) {
+    var m = Math.floor((Date.now() - t) / 60000);
+    if (m < 1) return '방금';
+    if (m < 60) return m + '분 전';
+    if (m < 1440) return Math.floor(m / 60) + '시간 전';
+    return Math.floor(m / 1440) + '일 전';
+  }
+  function syncLine() {
+    var st = A.syncState.status, at = A.syncState.at;
+    if (st === 'syncing') return ['busy', '🔄', '동기화하는 중…'];
+    if (st === 'offline') return ['off', '📴', '오프라인 · 인터넷이 되면 자동으로 맞춰요'];
+    if (st === 'error') return ['error', '⚠️', '동기화하지 못했어요 · ‘지금 동기화’를 눌러 주세요'];
+    return ['ok', '☁️', at ? '동기화됨 · ' + ago(at) : '동기화 준비 중'];
+  }
+  function syncHtml() { var l = syncLine(); return '<span aria-hidden="true">' + l[1] + '</span><span>' + esc(l[2]) + '</span>'; }
+  window.addEventListener('sl-sync-state', function () {
+    var el = document.querySelector('[data-sync-line]');
+    if (el) { el.className = 'sync-line ' + syncLine()[0]; el.innerHTML = syncHtml(); }
+  });
 
-  /* ---------------- 내 Claude API 키 (기록 탭 → 내 계정) ----------------
+  /* ---------------- 내 Claude API 키 (설정 → 내 계정) ----------------
      교정 리포트는 사용자 본인의 키로 쓴다 (운영자 비용 0). 키는 Supabase Vault 에 암호화해 두고 화면에는 끝 4자리만.
      키를 넣을 때 국외 이전(Anthropic) 동의를 받는다. */
   function keyBox(s) {
@@ -512,7 +695,7 @@
       bindKeyBox(root);
     }
   }
-  // 올리기 화면 등의 '내 Claude API 키' 링크 → 기록 탭의 키 칸으로
+  // 올리기 화면 등의 '내 Claude API 키' 링크 → 설정의 키 칸으로
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('[data-goto-key]');
     if (!a) return;
@@ -559,7 +742,7 @@
           h += modelPicker('내 키(' + esc(s.key) + ')로 써요.') + '<button class="btn primary" data-write>📝 리포트 쓰기</button>';
         } else {
           h += '<p class="muted sm">교정 리포트는 <b>내 Claude API 키</b>로 만들어요 (요금은 내 Anthropic 계정에, 리포트 1개 ' + PRICE + ').</p>' +
-            '<a class="btn primary" href="#/stats" data-goto-key>🔑 내 키 넣기</a>';
+            '<a class="btn primary" href="#/settings" data-goto-key>🔑 내 키 넣기</a>';
         }
         box.innerHTML = h;
         bindModelPicker(box);
@@ -649,7 +832,7 @@
         ro.setAttribute('data-k', String(s.key || ''));
         ro.innerHTML = s.key ? modelPicker('내 키(' + esc(s.key) + ')로 교정 리포트까지 만들어요.')
           : '<div class="key-note">🔑 <b>리포트 없이</b> 받아 적기 · 발음 분석 · 연습까지 만들어요. ' +
-            '교정 리포트도 받으려면 <a href="#/stats" data-goto-key>내 Claude API 키</a>를 넣어 주세요 (요금은 내 Anthropic 계정에).</div>';
+            '교정 리포트도 받으려면 <a href="#/settings" data-goto-key>내 Claude API 키</a>를 넣어 주세요 (요금은 내 Anthropic 계정에).</div>';
         bindModelPicker(ro);
       }
     }
@@ -830,32 +1013,47 @@
     refresh();
   };
 
-  /* ---------------- 기록 탭: 내 계정 카드 ---------------- */
+  /* ---------------- 설정(#/settings): 내 계정 · 목표 · 내 Claude API 키 · 계정 관리 ---------------- */
   var LEVELS = [['', '정하지 않음'], ['초급', '초급'], ['초중급', '초중급'], ['중급', '중급'], ['중상급', '중상급'], ['고급', '고급']];
   UI.accountCard = function () {
     if (!A.on()) {
       if (SL.mode !== 'public' || SL.local) return '';
       return '<section class="card acct"><h3>👤 내 계정</h3><p class="muted sm">로그인하면 내 녹음 · 대화 파일로 수업을 만들고, 진도가 어느 기기에서나 이어져요.</p>' + UI.loginButtons() + '</section>';
     }
-    var st = (A.profile && A.profile.settings) || {}, s = A.status || {};
+    var st = (A.profile && A.profile.settings) || {}, s = A.status || {}, name = A.nick() || '이름 없음';
     var inp = function (k, label, ph, type) {
       return '<label class="set-row">' + label + ' <input ' + (type ? 'type="' + type + '" ' : '') + 'data-g="' + k + '" maxlength="40" value="' + esc(st[k] || '') + '" placeholder="' + esc(ph || '') + '"></label>';
     };
-    return '<section class="card acct"><h3>👤 내 계정</h3>' +
-      '<p>' + provBadge() + ' <b>' + esc(A.nick() || '이름 없음') + '</b>' +
-        (s.limit ? ' <span class="muted sm">· 이번 달 올리기 ' + s.used + '/' + s.limit + '</span>' : '') + '</p>' +
-      inp('goal_name', '목표', '예: 캐나다 어학연수 시작') +
-      inp('goal_date', '목표 날짜', '', 'date') +
-      inp('lesson_desc', '수업 설명', '예: 원어민 선생님과의 화상 수업') +
-      '<label class="set-row">내 영어 수준 <select data-g="level">' + LEVELS.map(function (l) {
-        return '<option value="' + l[0] + '"' + ((st.level || '') === l[0] ? ' selected' : '') + '>' + l[1] + '</option>';
-      }).join('') + '</select></label>' +
-      '<div class="set-btns"><button class="btn primary sm" data-save-me>저장</button></div>' +
-      '<p class="muted sm">목표 날짜를 넣으면 홈에 D-day가 보여요. 수업 설명 · 수준은 리포트를 쓸 때 AI에게 알려 줘요.</p>' +
-      keyBox(s) +
-      '<div class="set-btns"><button class="btn" data-dl>⬇️ 내 데이터 내려받기</button><button class="btn" data-logout>로그아웃</button></div>' +
-      '<button class="link-btn red" data-bye>회원 탈퇴</button>' +
-    '</section>';
+    var note = A.linkNote;
+    A.linkNote = '';
+    return '<section class="card acct acct-me" id="account">' +
+        '<div class="me-row"><span class="avatar" aria-hidden="true">' + esc(name.charAt(0)) + '</span>' +
+          '<div class="grow"><b>' + esc(name) + '</b><small data-via>' + viaText() + '</small></div></div>' +
+        '<p class="sync-line ' + syncLine()[0] + '" data-sync-line aria-live="polite">' + syncHtml() + '</p>' +
+        '<div class="set-btns"><button class="btn sm" data-sync-now>🔄 지금 동기화</button><button class="btn sm" data-logout>로그아웃</button></div>' +
+        '<div class="id-sec"><h4>로그인 방법</h4>' +
+          (note ? '<p class="red sm" data-link-note>' + esc(note) + '</p>' : '') +
+          '<div data-id-box aria-live="polite">' + idRows() + '</div>' +
+          '<div data-id-note>' + idNote() + '</div>' +
+          '<p class="muted sm">카카오와 Google을 둘 다 연결해 두면 어느 쪽으로 로그인해도 같은 수업 · 진도가 보여요. ' +
+            '휴대폰과 PC에서 같은 계정으로 로그인하면 수업 · 리포트는 그대로, 연습 진도는 자동으로 맞춰져요 (내 연습 녹음은 이 기기에만 있어요).</p>' +
+        '</div>' +
+      '</section>' +
+      '<section class="card acct"><h3>🎯 목표 · 수업 정보</h3>' +
+        inp('goal_name', '목표', '예: 캐나다 어학연수 시작') +
+        inp('goal_date', '목표 날짜', '', 'date') +
+        inp('lesson_desc', '수업 설명', '예: 원어민 선생님과의 화상 수업') +
+        '<label class="set-row">내 영어 수준 <select data-g="level">' + LEVELS.map(function (l) {
+          return '<option value="' + l[0] + '"' + ((st.level || '') === l[0] ? ' selected' : '') + '>' + l[1] + '</option>';
+        }).join('') + '</select></label>' +
+        '<div class="set-btns"><button class="btn primary sm" data-save-me>저장</button></div>' +
+        '<p class="muted sm">목표 날짜를 넣으면 홈에 D-day가 보여요. 수업 설명 · 수준은 리포트를 쓸 때 AI에게 알려 줘요.</p>' +
+      '</section>' +
+      '<section class="card acct">' + keyBox(s) + '</section>' +
+      '<section class="card acct"><h3>🗂 계정 관리</h3>' +
+        '<div class="set-btns"><button class="btn" data-dl>⬇️ 내 데이터 내려받기</button></div>' +
+        '<button class="link-btn red" data-bye>회원 탈퇴</button>' +
+      '</section>';
   };
   UI.bindAccountCard = function (root) {
     var save = $('[data-save-me]', root);
@@ -869,6 +1067,26 @@
       }, function (e) { SL.toast(errText(e), 3000); }).then(function () { save.disabled = false; });
     };
     bindKeyBox(root);
+    var sn = $('[data-sync-now]', root);
+    if (sn) sn.onclick = function () {
+      sn.disabled = true;
+      SL.data.reset();   // 다른 기기에서 올린 수업 · 바뀐 연습 항목도 다시 읽게
+      Sync.run().then(function (done) {
+        SL.toast(done ? '✓ 동기화했어요' : navigator.onLine === false ? '오프라인이에요. 인터넷이 되면 자동으로 맞춰요.' : '동기화하지 못했어요. 잠시 뒤 다시 해 주세요.', 2500);
+        sn.disabled = false;
+      });
+    };
+    var box = $('[data-id-box]', root);
+    if (box) {
+      box.onclick = function (e) {
+        var t = e.target.closest('button');
+        if (!t) return;
+        if (t.hasAttribute('data-link')) A.link(t.getAttribute('data-link'), t);
+        else if (t.hasAttribute('data-unlink')) A.unlink(t.getAttribute('data-unlink'), t);
+        else if (t.hasAttribute('data-ids-retry')) A.identities(true).then(paintIds, paintIds);
+      };
+      A.identities().then(paintIds, paintIds);
+    }
     var lo = $('[data-logout]', root);
     if (lo) lo.onclick = function () { A.logout(); };
     var dl = $('[data-dl]', root);

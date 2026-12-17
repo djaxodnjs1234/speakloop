@@ -116,7 +116,7 @@
   /* ---------------- 마이크 권한 도우미 ----------------
      · 허용 창을 기다리는 동안 화면 위에 "여기서 [허용]" 안내를 띄운다 (크롬 허용 창은 주소창 옆에 작게 뜨거나 접혀서 잘 안 보임)
      · 실패하면 원인별로 푸는 방법을 시트로 보여 준다: 사이트에서 막힘 · 기기 설정에서 막힘 · 창을 닫음 · 마이크 없음 · 다른 앱이 씀 · 카카오톡 안 브라우저
-     · SL.Mic.start(opts) = SL.Rec.start + 안내.  SL.Mic.check() = 기록 탭의 '마이크 확인' */
+     · SL.Mic.start(opts) = SL.Rec.start + 안내.  SL.Mic.check() = 설정의 '마이크 확인' */
   SL.Mic = (function () {
     var ua = navigator.userAgent;
     var env = {
@@ -231,7 +231,7 @@
         });
       });
     }
-    /* 기록 탭 '마이크 확인' — 잠깐 열어 보고 바로 놓는다 */
+    /* 설정 '마이크 확인' — 잠깐 열어 보고 바로 놓는다 */
     function check() {
       return start({ max: 0.3 }).then(function (c) { return c.stop(); }).then(function () {
         SL.Rec.release(); SL.toast('✓ 마이크를 쓸 수 있어요', 2500); return true;

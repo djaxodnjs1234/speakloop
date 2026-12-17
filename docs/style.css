@@ -447,9 +447,6 @@ h3 .chk { margin-left: 4px; }
 .btn.google:active { background: #f2f2f2; }
 @media (prefers-color-scheme: dark) { .btn.google { background: #131314; border-color: #8e918f; color: #e3e3e3; } .btn.google:active { background: #1f1f20; } }
 .google-ico { width: 18px; height: 18px; flex: none; }
-.prov-badge { display: inline-block; font-size: .72rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; vertical-align: middle; }
-.prov-badge.kakao { background: #fee500; color: rgba(0,0,0,.85); }
-.prov-badge.google { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); }
 .demo-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--brand-soft); border-radius: 12px; padding: 10px 14px; margin: 0 0 14px; font-size: .88rem; }
 .demo-bar > span { flex: 1 1 220px; }
 .demo-bar .demo-acts { flex: 0 0 auto; display: flex; gap: 6px; }
@@ -509,9 +506,33 @@ h3 .chk { margin-left: 4px; }
 .acct .set-row input { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); min-width: 0; flex: 0 1 60%; text-align: right; }
 .acct .set-row input[type=date] { text-align: left; }
 .acct .link-btn { display: block; margin-top: 6px; }
-/* 내 Claude API 키 (기록 탭) · 리포트 없는 수업 */
+/* 내 Claude API 키 (설정) · 리포트 없는 수업 */
 .key-box { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 10px; }
 .key-box h4 { margin: 0 0 6px; font-size: .95rem; }
+.card > .key-box:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+/* 설정 → 내 계정: 이름 · 동기화 · 로그인 방법(카카오 · Google 연결) */
+.me-row { display: flex; align-items: center; gap: 12px; }
+.me-row .grow { flex: 1; min-width: 0; }
+.me-row b { display: block; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.me-row small { display: block; font-size: .82rem; color: var(--text-2); }
+.avatar { width: 46px; height: 46px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); display: grid; place-items: center; font-size: 1.25rem; font-weight: 800; flex: none; }
+.sync-line { display: flex; align-items: center; gap: 8px; margin: 14px 0 10px; font-size: .9rem; font-weight: 600; color: var(--text); }
+.sync-line.off, .sync-line.busy { color: var(--text-2); }
+.sync-line.error { color: var(--bad); }
+.id-sec { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.id-sec h4 { margin: 0 0 2px; font-size: .95rem; }
+.id-row { display: flex; align-items: center; gap: 12px; min-height: 58px; }
+.id-row + .id-row { border-top: 1px solid var(--line); }
+.id-row .grow { flex: 1; min-width: 0; }
+.id-row b { display: block; font-size: .95rem; }
+.id-row small { display: block; font-size: .8rem; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.id-row.on small { color: var(--good); font-weight: 600; }
+.id-row .btn { flex: none; }
+.acct .id-row .link-btn, .acct .link-btn.inline { display: inline; margin: 0; flex: none; color: var(--text-2); }
+.id-logo { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.id-logo.kakao { background: #fee500; color: rgba(0,0,0,.85); }
+.id-logo.google { background: #fff; border: 1px solid var(--line); }
+.warn-note { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--amber-soft); color: var(--text); }
 .key-box code { font-size: .9rem; }
 .key-in { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; font-family: ui-monospace, Menlo, monospace; }
 .key-agree { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 4px; font-size: .85rem; line-height: 1.45; }
